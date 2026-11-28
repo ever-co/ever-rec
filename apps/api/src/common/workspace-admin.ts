@@ -36,22 +36,27 @@ const NAMES_SHOWN = 5;
 /** The query of a Realtime Database reference this check runs (Admin SDK or the test fake). */
 export interface WorkspacesQueryable {
   orderByChild(child: string): {
-    equalTo(value: string): { get(): Promise<{ val(): unknown }> };
+    equalTo(value: string): {
+      once(event: 'value'): Promise<{ val(): unknown }>;
+    };
   };
 }
 
 /**
  * The ids of the workspaces whose `admin` is `uid`, by a query on `workspaces`, whatever the
- * account's own list says. `database.rules.json` indexes `workspaces` by `admin`; without that
- * index deployed, the Admin SDK reads all workspaces and filters them itself (as the workspace
- * list, `getUserWorkspaces`, already reads them all).
+ * account's own list says. `database.rules.json` indexes `workspaces` by `admin`, and its rules
+ * are deployed by hand, so the query must also work before that index is live: it is read with
+ * `once('value')`, a listen, which without the index gets all workspaces and filters them in the
+ * SDK (logging "Using an unspecified index"), as the workspace list (`getUserWorkspaces`) already
+ * reads them all. `get()` is not used: without the index the server rejects it ("Index not
+ * defined"), which would fail every account deletion.
  */
 export async function workspaceIdsWithAdmin(
   workspaces: WorkspacesQueryable,
   uid: string,
 ): Promise<string[]> {
   const found = (
-    await workspaces.orderByChild('admin').equalTo(uid).get()
+    await workspaces.orderByChild('admin').equalTo(uid).once('value')
   ).val();
   return found && typeof found === 'object' ? Object.keys(found) : [];
 }

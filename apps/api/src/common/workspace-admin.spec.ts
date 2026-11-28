@@ -48,11 +48,11 @@ describe('workspacesAdministeredBy', () => {
 
 describe('workspaceIdsWithAdmin', () => {
   const query = (found: unknown) => {
-    const equalTo = jest.fn((value: string) => ({
-      get: async () => ({ val: () => found }),
-    }));
+    // Only `once`: `get()` rejects while the index is not deployed.
+    const once = jest.fn(async (event: 'value') => ({ val: () => found }));
+    const equalTo = jest.fn((value: string) => ({ once }));
     const orderByChild = jest.fn((child: string) => ({ equalTo }));
-    return { ref: { orderByChild }, orderByChild, equalTo };
+    return { ref: { orderByChild }, orderByChild, equalTo, once };
   };
 
   it('answers the ids of the workspaces whose admin is the account', async () => {
@@ -64,6 +64,7 @@ describe('workspaceIdsWithAdmin', () => {
     ]);
     expect(q.orderByChild).toHaveBeenCalledWith('admin');
     expect(q.equalTo).toHaveBeenCalledWith('uid-1');
+    expect(q.once).toHaveBeenCalledWith('value');
   });
 
   it('answers none when no workspace names the account', async () => {
