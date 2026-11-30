@@ -1,11 +1,4 @@
-import {
-  useState,
-  useCallback,
-  useEffect,
-  FC,
-  useRef,
-  KeyboardEvent,
-} from 'react';
+import { useState, useCallback, useEffect, FC, KeyboardEvent } from 'react';
 import styles from './VideoComments.module.scss';
 import { ResStatusEnum } from 'app/interfaces/IApiResponse';
 import {
@@ -173,10 +166,13 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
 
   // Enter posts only from the comment box: a page-wide listener also posted the draft on Enter in
   // a comment's edit field or any other field. The Enter that confirms an input method candidate
-  // (Chinese, Japanese, Korean) is not a send.
+  // (Chinese, Japanese, Korean) is not a send. Safari ends the composition before that keydown,
+  // so there isComposing is false and only keyCode 229 ("processed by the input method") shows it.
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-    if (!addCommentDisabled) addCommentHandler();
+    if (event.key !== 'Enter') return;
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    // addCommentHandler handles its own errors.
+    if (!addCommentDisabled) void addCommentHandler();
   };
 
   return (

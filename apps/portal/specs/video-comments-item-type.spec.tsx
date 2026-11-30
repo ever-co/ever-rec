@@ -332,4 +332,18 @@ describe('Enter and the comment draft', () => {
     await pressEnter(commentBox());
     expect(mockAddComment).toHaveBeenCalledTimes(1);
   });
+
+  it('does not post on the Safari keydown that confirms a candidate (keyCode 229)', async () => {
+    await render();
+    await typeInto(commentBox(), 'nihao');
+
+    // Safari ends the composition first, so this keydown is not composing; keyCode 229 marks it.
+    await pressEnter(commentBox(), { keyCode: 229 });
+
+    expect(mockAddComment).not.toHaveBeenCalled();
+    expect(commentBox().value).toBe('nihao');
+
+    await pressEnter(commentBox(), { keyCode: 13 });
+    expect(mockAddComment).toHaveBeenCalledTimes(1);
+  });
 });
