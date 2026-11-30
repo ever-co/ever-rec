@@ -106,10 +106,10 @@ export async function fullPageCapture() {
     canvas.height = htmlImages.reduce(
       (prev: number, curr: HTMLImageElement, currentIndex, array) => {
         if (currentIndex === array.length - 1) {
-          return (prev += curr.height * percentageCutCanvasHeight);
+          return prev + curr.height * percentageCutCanvasHeight;
         }
 
-        return (prev += curr.height);
+        return prev + curr.height;
       },
       0,
     );

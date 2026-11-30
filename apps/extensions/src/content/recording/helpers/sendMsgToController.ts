@@ -4,7 +4,7 @@ const sendMsgToController = async (
   message: any,
   recordingWindowId?: number,
 ) => {
-  let winId = null;
+  let winId;
   if (recordingWindowId) {
     winId = recordingWindowId;
   } else {

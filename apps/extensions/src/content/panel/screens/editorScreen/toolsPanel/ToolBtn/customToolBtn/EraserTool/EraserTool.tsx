@@ -33,10 +33,8 @@ const EraserTool: React.FC<IEraserToolProps> = ({
         onToolChange(tools.eraser);
         onResetShape();
 
-        {
-          options.strokeWidth > 16
-            ? onChange({ strokeWidth: 2, strokeColor: 'rgb(0,0,0)' })
-            : null;
+        if (options.strokeWidth > 16) {
+          onChange({ strokeWidth: 2, strokeColor: 'rgb(0,0,0)' });
         }
       }}
       icon={tools.eraser.icon}

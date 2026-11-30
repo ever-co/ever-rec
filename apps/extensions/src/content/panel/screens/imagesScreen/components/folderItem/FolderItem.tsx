@@ -92,7 +92,7 @@ const FolderItem: React.FC<IFolderItemProps> = ({
     closeFolderModal();
     const id = loadingMessage(t('toasts.renamingFolder'));
 
-    let data = null;
+    let data;
     // A folder deleted in another tab answers 404: show the rename error instead of leaving the
     // loading toast.
     try {

@@ -92,7 +92,7 @@ const Sidebar: FC<SidebarProps> = ({ isProfilePage }) => {
   };
 
   const renderMenuItems = () => {
-    let menuItems: IMainMenuItem[] = [];
+    let menuItems: IMainMenuItem[];
 
     if (isWorkspaceSettingsPage) {
       const workspaceId = location.search.split('=')[1];

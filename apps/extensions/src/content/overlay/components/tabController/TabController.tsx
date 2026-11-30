@@ -200,10 +200,8 @@ const TabController: React.FC = () => {
 
           setCameraStream(cameraStream);
         });
-      } catch {
-        (e: any) => {
-          console.log(e);
-        };
+      } catch (e) {
+        console.log(e);
       }
     } else if (cameraStream) {
       resetCamera();
