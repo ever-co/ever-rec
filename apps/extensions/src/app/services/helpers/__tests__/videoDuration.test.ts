@@ -23,9 +23,12 @@ describe('videoDurationConverter', () => {
     [86399, '23:59:59'],
     [86400, '24:00:00'],
     [360000, '100:00:00'],
-  ])('keeps the hours once a video reaches one hour: %s -> %s', (length, expected) => {
-    expect(videoDurationConverter(length)).toBe(expected);
-  });
+  ])(
+    'keeps the hours once a video reaches one hour: %s -> %s',
+    (length, expected) => {
+      expect(videoDurationConverter(length)).toBe(expected);
+    },
+  );
 
   it.each([NaN, Infinity, -Infinity, -5])(
     'does not throw on invalid length %s',
