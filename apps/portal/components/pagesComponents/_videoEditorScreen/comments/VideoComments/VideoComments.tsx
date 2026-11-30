@@ -60,7 +60,9 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
   }, [showNotification]);
 
   const addCommentHandler = async () => {
-    if (!itemId || !userComment) return;
+    // A comment of only spaces is not a comment: the API refuses it, so do not send it.
+    const content = userComment.trim();
+    if (!itemId || !content) return;
     if (!userId) {
       showNotification && infoMessage(t('toasts.loginToComment'));
       setShowNotification(false);
@@ -70,27 +72,34 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
     setUserComment('');
     setAddCommentDisabled(true);
 
-    const response = await addComment(
-      itemType,
-      itemOwnerId,
-      itemId,
-      userComment,
-      false,
-    );
+    // Give the draft back (unless a new one was started meanwhile) so a refused or failed post
+    // does not cost the user what they typed. The user is logged in here, so the reason is not
+    // a missing login.
+    const restoreDraft = () => setUserComment((current) => current || content);
 
-    if (!response.data) {
+    try {
+      const response = await addComment(
+        itemType,
+        itemOwnerId,
+        itemId,
+        content,
+        false,
+      );
+
+      if (!response?.data) {
+        restoreDraft();
+        return errorMessage(response?.message || t('toasts.thereProblem'));
+      }
+
+      // Functional update: the list may have changed while the request was in flight.
+      setComments((prev) => [response.data, ...(prev || [])]);
+    } catch {
+      // A network error or an HTTP rejection. No automatic retry: the server may have stored it.
+      restoreDraft();
+      errorMessage(t('toasts.thereProblem'));
+    } finally {
       setAddCommentDisabled(false);
-      return errorMessage(t('toasts.loginToComment'));
     }
-
-    if (comments && comments.length) {
-      const newComments = [response.data, ...comments];
-      setComments(newComments);
-    } else {
-      setComments([response.data]);
-    }
-
-    setAddCommentDisabled(false);
   };
 
   const commentEditHandler = (commentId: string, commentContent: string) => {
