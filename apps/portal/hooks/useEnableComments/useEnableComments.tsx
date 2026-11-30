@@ -342,22 +342,27 @@ const useEnableComments = ({
   };
 
   // A comment write answers with the one comment it stored (nothing for a delete), not with the
-  // list: read the list again.
+  // list: read the list again. The write went through by then, so a failed read must not be shown
+  // as a refused write (the user would post the comment twice): the list just stays as it is.
   const reloadComments = async () => {
     if (!item?.dbData?.id) return;
 
-    const data = await getUpdatedComments(
-      itemType,
-      item.dbData.id,
-      isPublic,
-      isPublic ? item.dbData.uid || null : null,
-      limit,
-    );
-    if (!data?.comments) return;
+    try {
+      const data = await getUpdatedComments(
+        itemType,
+        item.dbData.id,
+        isPublic,
+        isPublic ? item.dbData.uid || null : null,
+        limit,
+      );
+      if (!data?.comments) return;
 
-    handleCommentsLengthInState(data);
-    setComments(data.comments);
-    setAllCommentsNumber(data.commentsLength);
+      handleCommentsLengthInState(data);
+      setComments(data.comments);
+      setAllCommentsNumber(data.commentsLength);
+    } catch (e) {
+      console.log(e);
+    }
   };
 
   const deleteCommentConfirm = async (commentId: string) => {

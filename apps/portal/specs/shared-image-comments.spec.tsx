@@ -257,6 +257,23 @@ describe('shared image comments: posting', () => {
     expect(setPublicError).not.toHaveBeenCalled();
   });
 
+  it('does not report a stored post as refused when only the list read fails', async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    mockAddComment.mockResolvedValue(
+      success({ ...ownComment, id: 'c2', content: 'second' }),
+    );
+    await render();
+    mockGetUpdatedComments.mockRejectedValue(new Error('Network Error'));
+    await post('second');
+
+    expect(mockErrorMessage).not.toHaveBeenCalled();
+    expect(setPublicError).not.toHaveBeenCalled();
+    expect(textarea().value).toBe('');
+    expect(submitButton().textContent).toBe('hooks.comment');
+    expect(container.textContent).toContain('first');
+    log.mockRestore();
+  });
+
   it('reads the list again after an edit', async () => {
     const edited = { ...ownComment, content: 'first, edited', isEdited: true };
     mockUpdateComment.mockResolvedValue(success(edited));
@@ -288,6 +305,12 @@ describe('shared image comments: deleting', () => {
     );
     expect(setPublicError).not.toHaveBeenCalled();
     expect(container.textContent).toContain('first');
+
+    // The loader is cleared: the comment box still sends.
+    mockAddComment.mockResolvedValue(refusal('Could not find user.'));
+    await post('after the delete');
+    expect(submitButton().textContent).toBe('hooks.comment');
+    expect(mockAddComment).toHaveBeenCalledTimes(1);
   });
 
   it('shows No access when the API says the share is gone', async () => {
