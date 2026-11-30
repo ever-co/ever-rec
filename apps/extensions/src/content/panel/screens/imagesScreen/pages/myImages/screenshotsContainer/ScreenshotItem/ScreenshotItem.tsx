@@ -112,7 +112,7 @@ const ScreenshotItem: React.FC<IScreenshotItemProps> = ({
     onDropdownVisibleChange(visible);
   };
 
-  let views = 0;
+  let views: number;
   if (Array.isArray(screenshot?.dbData?.views)) {
     views = screenshot?.dbData?.views.length || 0;
   } else {

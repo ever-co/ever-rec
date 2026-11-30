@@ -223,9 +223,9 @@ const TextTool: React.FC<ITextToolProps> = ({
             icon={options.fontVariant === 'normal' ? WhitetIcon : BlacktIcon}
             active={options.fontVariant === 'normal' ? true : false}
             onSelect={() => {
-              options.fontVariant !== 'normal'
-                ? optionsChangeHandler('fontVariant', 'normal')
-                : null;
+              if (options.fontVariant !== 'normal') {
+                optionsChangeHandler('fontVariant', 'normal');
+              }
             }}
             toolTitle="Capitalize"
           />
@@ -235,9 +235,9 @@ const TextTool: React.FC<ITextToolProps> = ({
             }
             active={options.fontVariant === 'small-caps' ? true : false}
             onSelect={() => {
-              options.fontVariant !== 'small-caps'
-                ? optionsChangeHandler('fontVariant', 'small-caps')
-                : null;
+              if (options.fontVariant !== 'small-caps') {
+                optionsChangeHandler('fontVariant', 'small-caps');
+              }
             }}
             toolTitle="Uppercase"
           />

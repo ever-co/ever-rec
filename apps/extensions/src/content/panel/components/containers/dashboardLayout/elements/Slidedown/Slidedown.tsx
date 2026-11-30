@@ -118,7 +118,7 @@ class SlideDownContent extends Component<
     ) {
       this.outerRef.classList.add(styles.transitioning);
       this.outerRef.style.height = prevHeight;
-      this.outerRef.offsetHeight; // force repaint
+      void this.outerRef.offsetHeight; // force repaint
       this.outerRef.style.transitionProperty = 'height';
       this.outerRef.style.height = endHeight;
       this.outerRef.style.width = '100%';

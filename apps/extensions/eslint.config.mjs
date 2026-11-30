@@ -2,6 +2,7 @@ import { fixupConfigRules, fixupPluginRules } from '@eslint/compat';
 import typescriptEslint from '@typescript-eslint/eslint-plugin';
 import globals from 'globals';
 import tsParser from '@typescript-eslint/parser';
+import reactHooks from 'eslint-plugin-react-hooks';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import js from '@eslint/js';
@@ -16,16 +17,21 @@ const compat = new FlatCompat({
 });
 
 export default [
+  {
+    ignores: ['build/'],
+  },
   ...fixupConfigRules(
     compat.extends(
       'eslint:recommended',
       'plugin:@typescript-eslint/recommended',
-      'plugin:react-hooks/recommended',
     ),
   ),
   {
     plugins: {
       '@typescript-eslint': fixupPluginRules(typescriptEslint),
+      // Not the plugin's recommended preset: since eslint-plugin-react-hooks 7 it also turns on
+      // the React Compiler rules. The two rules below are what the preset held before.
+      'react-hooks': reactHooks,
     },
 
     languageOptions: {
@@ -54,27 +60,22 @@ export default [
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
 
-      '@typescript-eslint/ban-types': [
-        'error',
-        {
-          types: {
-            String: false,
-            Boolean: false,
-            Number: false,
-            Symbol: false,
-            '{}': false,
-            Object: false,
-            object: false,
-            Function: false,
-          },
-
-          extendDefaults: true,
-        },
-      ],
+      // typescript-eslint 8 split ban-types into these three rules. The old setting allowed
+      // String, Boolean, Number, Symbol, {}, Object, object and Function, so they stay off.
+      '@typescript-eslint/no-empty-object-type': 'off',
+      '@typescript-eslint/no-unsafe-function-type': 'off',
+      '@typescript-eslint/no-wrapper-object-types': 'off',
       //   enable  Object is possibly 'null'
       '@typescript-eslint/no-non-null-assertion': 'off',
       '@typescript-eslint/no-unused-vars': 'off',
-      '@typescript-eslint/no-var-requires': 'off',
+      // no-require-imports replaced no-var-requires in typescript-eslint 8.
+      '@typescript-eslint/no-require-imports': 'off',
+      // New in the typescript-eslint 8 recommended preset. The sources call through
+      // `value && fn()` and `cond ? a() : b()` on purpose.
+      '@typescript-eslint/no-unused-expressions': [
+        'error',
+        { allowShortCircuit: true, allowTernary: true },
+      ],
       '@typescript-eslint/ban-ts-comment': 'off',
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',

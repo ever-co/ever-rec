@@ -255,7 +255,7 @@ const VideoEditorScreen: FC<IProps> = ({ isWorkspace = false, workspace }) => {
 
     const updatedDbData = { ...video.dbData, title: newTitle };
 
-    let data = null;
+    let data;
     if (isWorkspace && workspaceId) {
       data = await updateItemDataWorkspace(
         workspaceId,
@@ -281,9 +281,7 @@ const VideoEditorScreen: FC<IProps> = ({ isWorkspace = false, workspace }) => {
   const onItemLike = async () => {
     if (!video || !video?.dbData) return;
 
-    let data = null;
-
-    data = await likeVideoOwn(video.dbData.id, workspace?.id);
+    const data = await likeVideoOwn(video.dbData.id, workspace?.id);
 
     if (!data) return;
 

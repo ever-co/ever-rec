@@ -19,9 +19,7 @@ export const setUpCameraStream = async (
     videoRef.current.srcObject = cameraStream;
 
     return cameraStream;
-  } catch {
-    (e: any) => {
-      console.log(e);
-    };
+  } catch (e) {
+    console.log(e);
   }
 };

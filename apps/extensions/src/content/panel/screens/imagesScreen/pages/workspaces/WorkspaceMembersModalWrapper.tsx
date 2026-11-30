@@ -127,7 +127,7 @@ const WorkspaceMembersModalWrapper: FC<IProps> = ({
 
     // We need to queue requests synchronously to avoid issues with wrong data from the server when the request is sent repeatedly very fast.
     queue.enqueue(async () => {
-      let newTeamsData: IWorkspaceTeam[] | null = null;
+      let newTeamsData: IWorkspaceTeam[] | null;
       if (addMember) {
         newTeamsData = await addWorkspaceTeamMember(
           activeWorkspace.id,

@@ -22,6 +22,10 @@ CREATE ZIP FOLDER
 
 - run `pnpm --filter ever-rec-extension test` (Jest with jsdom and Testing Library; tests live in `__tests__` folders under `src`)
 
+## LINT
+
+- run `pnpm --filter ever-rec-extension lint` (ESLint with `eslint.config.mjs` over `src`; an error fails the run, `react-hooks/exhaustive-deps` findings are warnings)
+
 ## TEST EXTENSION
 
 ### Google Chrome

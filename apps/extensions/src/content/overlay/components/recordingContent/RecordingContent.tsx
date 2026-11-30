@@ -382,7 +382,8 @@ const RecordingContent: React.FC<IRecordingContentProps> = ({
 
       <CanvasDrawReact
         onChange={(canvas: CanvasDraw) => {
-          setCanvas(canvas), setEraserImgSource('undo-active.svg');
+          setCanvas(canvas);
+          setEraserImgSource('undo-active.svg');
         }}
         brushColor={colorPicker?.hex}
         className={'canvasFree'}
