@@ -160,6 +160,24 @@ describe('comment box item type', () => {
     expect(mockErrorMessage).toHaveBeenCalledWith('toasts.thereProblem');
   });
 
+  it('gives the draft back and re-enables posting when the request rejects', async () => {
+    mockAddComment.mockRejectedValueOnce(new Error('Network Error'));
+    await render();
+    await typeAndPost('hello again');
+
+    expect(
+      (container.querySelector('input') as HTMLInputElement).value,
+    ).toBe('hello again');
+    expect(mockErrorMessage).toHaveBeenCalledWith('toasts.thereProblem');
+
+    // Posting works again without remounting, and is not retried automatically.
+    expect(mockAddComment).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      (container.querySelector('[data-testid="add"]') as HTMLElement).click();
+    });
+    expect(mockAddComment).toHaveBeenCalledTimes(2);
+  });
+
   it('clears the draft after a successful post', async () => {
     await render();
     await typeAndPost('hi');

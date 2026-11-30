@@ -72,31 +72,35 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
     setUserComment('');
     setAddCommentDisabled(true);
 
-    const response = await addComment(
-      itemType,
-      itemOwnerId,
-      itemId,
-      content,
-      false,
-    );
-
-    if (!response.data) {
-      setAddCommentDisabled(false);
-      // Give the draft back (unless a new one was started meanwhile) so a refused or failed post
-      // does not cost the user what they typed. The user is logged in here, so the reason is not
-      // a missing login.
+    // Give the draft back (unless a new one was started meanwhile) so a refused or failed post
+    // does not cost the user what they typed. The user is logged in here, so the reason is not
+    // a missing login.
+    const restoreDraft = () =>
       setUserComment((current) => current || content);
-      return errorMessage(response.message || t('toasts.thereProblem'));
-    }
 
-    if (comments && comments.length) {
-      const newComments = [response.data, ...comments];
-      setComments(newComments);
-    } else {
-      setComments([response.data]);
-    }
+    try {
+      const response = await addComment(
+        itemType,
+        itemOwnerId,
+        itemId,
+        content,
+        false,
+      );
 
-    setAddCommentDisabled(false);
+      if (!response?.data) {
+        restoreDraft();
+        return errorMessage(response?.message || t('toasts.thereProblem'));
+      }
+
+      // Functional update: the list may have changed while the request was in flight.
+      setComments((prev) => [response.data, ...(prev || [])]);
+    } catch (e) {
+      // A network error or an HTTP rejection. No automatic retry: the server may have stored it.
+      restoreDraft();
+      errorMessage(t('toasts.thereProblem'));
+    } finally {
+      setAddCommentDisabled(false);
+    }
   };
 
   const commentEditHandler = (commentId: string, commentContent: string) => {
