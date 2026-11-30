@@ -60,7 +60,9 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
   }, [showNotification]);
 
   const addCommentHandler = async () => {
-    if (!itemId || !userComment) return;
+    // A comment of only spaces is not a comment: the API refuses it, so do not send it.
+    const content = userComment.trim();
+    if (!itemId || !content) return;
     if (!userId) {
       showNotification && infoMessage(t('toasts.loginToComment'));
       setShowNotification(false);
@@ -74,13 +76,17 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
       itemType,
       itemOwnerId,
       itemId,
-      userComment,
+      content,
       false,
     );
 
     if (!response.data) {
       setAddCommentDisabled(false);
-      return errorMessage(t('toasts.loginToComment'));
+      // Give the draft back (unless a new one was started meanwhile) so a refused or failed post
+      // does not cost the user what they typed. The user is logged in here, so the reason is not
+      // a missing login.
+      setUserComment((current) => current || content);
+      return errorMessage(response.message || t('toasts.thereProblem'));
     }
 
     if (comments && comments.length) {

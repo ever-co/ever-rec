@@ -34,6 +34,7 @@ jest.mock('app/services/api/imageandvideo', () => ({
   deleteComment: jest.fn(),
 }));
 
+import { errorMessage } from 'app/services/helpers/toastMessages';
 import { addComment, getUpdatedComments } from 'app/services/api/imageandvideo';
 import VideoComments from '../components/pagesComponents/_videoEditorScreen/comments/VideoComments/VideoComments';
 
@@ -44,6 +45,7 @@ const act: (callback: () => void | Promise<void>) => Promise<void> = (
 
 const mockGetUpdatedComments = getUpdatedComments as jest.Mock;
 const mockAddComment = addComment as jest.Mock;
+const mockErrorMessage = errorMessage as jest.Mock;
 
 let container: HTMLDivElement;
 let root: Root;
@@ -116,6 +118,55 @@ describe('comment box item type', () => {
     expect(container.textContent).toBe('');
     expect(mockGetUpdatedComments).not.toHaveBeenCalled();
     expect(mockAddComment).not.toHaveBeenCalled();
+  });
+
+  it('does not post a comment made only of spaces', async () => {
+    await render();
+    await typeAndPost('   ');
+
+    expect(mockAddComment).not.toHaveBeenCalled();
+  });
+
+  it('posts the comment without the spaces around it', async () => {
+    await render();
+    await typeAndPost('  hi  ');
+
+    expect(mockAddComment).toHaveBeenCalledWith('video', 'u1', 'i1', 'hi', false);
+  });
+
+  // A post the API refuses must not eat the draft, and must not claim the user is logged out.
+  it('gives the draft back and shows the API reason when the post is refused', async () => {
+    mockAddComment.mockResolvedValue({
+      data: null,
+      message: 'Comment cannot be longer than 5000 characters.',
+    });
+    await render();
+    await typeAndPost('a long thought');
+
+    expect(
+      (container.querySelector('input') as HTMLInputElement).value,
+    ).toBe('a long thought');
+    expect(mockErrorMessage).toHaveBeenCalledWith(
+      'Comment cannot be longer than 5000 characters.',
+    );
+    expect(mockErrorMessage).not.toHaveBeenCalledWith('toasts.loginToComment');
+  });
+
+  it('falls back to a generic message when the refusal has no reason', async () => {
+    mockAddComment.mockResolvedValue({ data: null });
+    await render();
+    await typeAndPost('hello');
+
+    expect(mockErrorMessage).toHaveBeenCalledWith('toasts.thereProblem');
+  });
+
+  it('clears the draft after a successful post', async () => {
+    await render();
+    await typeAndPost('hi');
+
+    expect(
+      (container.querySelector('input') as HTMLInputElement).value,
+    ).toBe('');
   });
 
   it('keeps treating the item as a video by default', async () => {
