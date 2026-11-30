@@ -20,12 +20,42 @@ jest.mock('components/controls/AppButton2', () => ({
     </button>
   ),
 }));
+// A comment shows its text and an Edit button; while it is edited it shows the real edit input
+// (CommentInput), which saves on Enter in its own field.
 jest.mock(
   'components/pagesComponents/_videoEditorScreen/comments/CommentElement/CommentElement',
-  () => ({
-    __esModule: true,
-    default: ({ comment }: any) => <p>{comment.content}</p>,
-  }),
+  () => {
+    const CommentInput = jest.requireActual(
+      'components/pagesComponents/_videoEditorScreen/comments/CommentInput/CommentInput',
+    ).default;
+    return {
+      __esModule: true,
+      default: ({
+        comment,
+        isEditing,
+        handleSave,
+        commentEditHandler,
+        commentEditCancel,
+      }: any) =>
+        isEditing ? (
+          <CommentInput
+            comment={comment}
+            handleSave={handleSave}
+            handleCancel={commentEditCancel}
+          />
+        ) : (
+          <p>
+            {comment.content}
+            <button
+              data-testid={`edit-${comment.id}`}
+              onClick={() => commentEditHandler(comment.id, comment.content)}
+            >
+              edit
+            </button>
+          </p>
+        ),
+    };
+  },
 );
 jest.mock('app/services/api/imageandvideo', () => ({
   getUpdatedComments: jest.fn(),
@@ -35,7 +65,11 @@ jest.mock('app/services/api/imageandvideo', () => ({
 }));
 
 import { errorMessage } from 'app/services/helpers/toastMessages';
-import { addComment, getUpdatedComments } from 'app/services/api/imageandvideo';
+import {
+  addComment,
+  getUpdatedComments,
+  updateComment,
+} from 'app/services/api/imageandvideo';
 import VideoComments from '../components/pagesComponents/_videoEditorScreen/comments/VideoComments/VideoComments';
 
 // React 18.3 exports `act`; the pinned type definitions do not declare it yet.
@@ -45,6 +79,7 @@ const act: (callback: () => void | Promise<void>) => Promise<void> = (
 
 const mockGetUpdatedComments = getUpdatedComments as jest.Mock;
 const mockAddComment = addComment as jest.Mock;
+const mockUpdateComment = updateComment as jest.Mock;
 const mockErrorMessage = errorMessage as jest.Mock;
 
 let container: HTMLDivElement;
@@ -57,9 +92,8 @@ const render = (props: Record<string, unknown> = {}) =>
     );
   });
 
-const typeAndPost = async (text: string) => {
-  const input = container.querySelector('input') as HTMLInputElement;
-  await act(async () => {
+const typeInto = (input: HTMLInputElement, text: string) =>
+  act(async () => {
     const setValue = Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
       'value',
@@ -67,6 +101,23 @@ const typeAndPost = async (text: string) => {
     setValue?.call(input, text);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
+
+const commentBox = () => container.querySelector('input') as HTMLInputElement;
+
+const pressEnter = (target: Element, init: KeyboardEventInit = {}) =>
+  act(async () => {
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      }),
+    );
+  });
+
+const typeAndPost = async (text: string) => {
+  await typeInto(commentBox(), text);
   await act(async () => {
     (container.querySelector('[data-testid="add"]') as HTMLElement).click();
   });
@@ -210,5 +261,75 @@ describe('comment box item type', () => {
       'hi',
       false,
     );
+  });
+});
+
+// Enter posts the draft only from the comment box itself. The box used to listen for Enter on the
+// whole page, so Enter in a comment's edit field (or any other field) also posted the draft, and
+// so did the Enter an input method uses to confirm a candidate.
+describe('Enter and the comment draft', () => {
+  it('saves an edited comment on Enter without posting the draft', async () => {
+    mockGetUpdatedComments.mockResolvedValue({
+      comments: [{ id: 'c0', content: 'old', isOwn: true }],
+    });
+    mockUpdateComment.mockResolvedValue({ data: { content: 'old, edited' } });
+    await render();
+    await typeInto(commentBox(), 'a draft');
+
+    await act(async () => {
+      (
+        container.querySelector('[data-testid="edit-c0"]') as HTMLElement
+      ).click();
+    });
+    const editInput = container.querySelectorAll('input')[1];
+    await typeInto(editInput, 'old, edited');
+    await pressEnter(editInput);
+
+    expect(mockUpdateComment).toHaveBeenCalledTimes(1);
+    expect(mockAddComment).not.toHaveBeenCalled();
+    expect(commentBox().value).toBe('a draft');
+  });
+
+  it('does not post the draft on Enter in another field of the page', async () => {
+    const otherField = document.createElement('input');
+    document.body.appendChild(otherField);
+    await render();
+    await typeInto(commentBox(), 'a draft');
+
+    await pressEnter(otherField);
+    otherField.remove();
+
+    expect(mockAddComment).not.toHaveBeenCalled();
+    expect(commentBox().value).toBe('a draft');
+  });
+
+  it('posts the draft once on Enter in the comment box', async () => {
+    await render();
+    await typeInto(commentBox(), 'hi');
+
+    await pressEnter(commentBox());
+
+    expect(mockAddComment).toHaveBeenCalledTimes(1);
+    expect(mockAddComment).toHaveBeenCalledWith(
+      'video',
+      'u1',
+      'i1',
+      'hi',
+      false,
+    );
+  });
+
+  it('does not post on the Enter that confirms an input method candidate', async () => {
+    await render();
+    await typeInto(commentBox(), 'nihao');
+
+    await pressEnter(commentBox(), { isComposing: true });
+
+    expect(mockAddComment).not.toHaveBeenCalled();
+    expect(commentBox().value).toBe('nihao');
+
+    // Once the text is confirmed, Enter posts it.
+    await pressEnter(commentBox());
+    expect(mockAddComment).toHaveBeenCalledTimes(1);
   });
 });
