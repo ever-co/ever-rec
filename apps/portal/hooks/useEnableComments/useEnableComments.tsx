@@ -34,9 +34,15 @@ import {
   ResStatusEnum,
 } from '../../app/interfaces/IApiResponse';
 import { responseDataParser } from 'app/services/helpers/responseDataParser';
-import { errorHandler } from '../../app/services/helpers/errors';
+import {
+  errorHandler,
+  requestErrorHandler,
+} from '../../app/services/helpers/errors';
 import { useTranslation } from 'react-i18next';
 // this can and should be refactored into a component as it just returns a useMemo() template.
+
+// The API's exact text when the share behind a public page is gone (shared.service.ts).
+const SHARED_ITEM_NOT_FOUND = 'Shared item not found.';
 
 interface commentDeleteIntF {
   state: boolean;
@@ -321,6 +327,44 @@ const useEnableComments = ({
     setCommentDeleteModalState({ state: false, commentId: '' });
   };
 
+  // The API refuses a comment write with HTTP 200 and `status: error`, which responseDataParser
+  // throws. Only a share that is gone leaves the page with nothing to show: any other refusal (too
+  // long, comment already deleted) or a failed request is a message, and the page stays.
+  const commentWriteFailed = (e: any) => {
+    requestErrorHandler(e);
+
+    if (
+      e?.status === ResStatusEnum.error &&
+      e?.message === SHARED_ITEM_NOT_FOUND
+    ) {
+      setPublicError && setPublicError(true);
+    }
+  };
+
+  // A comment write answers with the one comment it stored (nothing for a delete), not with the
+  // list: read the list again. The write went through by then, so a failed read must not be shown
+  // as a refused write (the user would post the comment twice): the list just stays as it is.
+  const reloadComments = async () => {
+    if (!item?.dbData?.id) return;
+
+    try {
+      const data = await getUpdatedComments(
+        itemType,
+        item.dbData.id,
+        isPublic,
+        isPublic ? item.dbData.uid || null : null,
+        limit,
+      );
+      if (!data?.comments) return;
+
+      handleCommentsLengthInState(data);
+      setComments(data.comments);
+      setAllCommentsNumber(data.commentsLength);
+    } catch (e) {
+      console.log(e);
+    }
+  };
+
   const deleteCommentConfirm = async (commentId: string) => {
     try {
       if (item?.dbData?.id) {
@@ -336,26 +380,25 @@ const useEnableComments = ({
             isPublic,
             limit,
           ));
-        const data = responseDataParser(response, 'Shared item not found');
+        // Throws on any refusal (e.g. the comment was already deleted in another tab): the list stays.
+        const data = responseDataParser(response);
 
-        if (data.limit) {
+        if (data?.limit) {
           router.query = { ...router.query, limit: data.limit };
           router.replace({ query: router.query });
         }
 
-        handleCommentsLengthInState(data);
-        setComments(data.comments);
-        setAllCommentsNumber(data.commentsLength);
-        setLocalLoaderState(false);
         resetEditState();
         infoMessage(t('hooks.toasts.commentDeleted'));
         setDeleteBoolean(true);
+        await reloadComments();
       } else {
         errorHandler(t('hooks.noItemData'));
       }
     } catch (e) {
-      errorHandler(e);
-      setPublicError && setPublicError(true);
+      commentWriteFailed(e);
+    } finally {
+      setLocalLoaderState(false);
     }
   };
 
@@ -377,7 +420,6 @@ const useEnableComments = ({
       item?.dbData?.id
     ) {
       setLocalLoaderState(true);
-      let updatedComments;
       let editedMessage;
 
       try {
@@ -395,7 +437,8 @@ const useEnableComments = ({
             limit,
           );
 
-          updatedComments = responseDataParser(response);
+          // Throws on a refusal: the draft and the open box stay.
+          responseDataParser(response);
 
           if (response.status !== ResStatusEnum.error) {
             editedMessage = 'Comment edited.';
@@ -411,26 +454,20 @@ const useEnableComments = ({
             limit,
           );
 
-          updatedComments = responseDataParser(response);
-
-          handleCommentsLengthInState(updatedComments);
+          // Throws on a refusal: the draft and the open box stay.
+          responseDataParser(response);
         } else {
           return errorHandler({ message: t('hooks.commentEmpty') });
         }
 
-        setLocalLoaderState(false);
         editedMessage && infoMessage(t('hooks.commentEdited'));
         resetEditState();
-
-        if (updatedComments.message) {
-          responseDataParser(updatedComments);
-        } else {
-          setComments(updatedComments.comments);
-          setAllCommentsNumber(updatedComments.commentsLength);
-        }
+        await reloadComments();
       } catch (e) {
-        errorHandler(e);
-        setPublicError && setPublicError(true);
+        commentWriteFailed(e);
+      } finally {
+        // Also after a refusal: a box left on "Posting" ignores every later submit.
+        setLocalLoaderState(false);
       }
     }
   };
