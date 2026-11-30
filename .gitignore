@@ -35,6 +35,9 @@ yarn-error.log*
 # turbo
 .turbo
 
+# TypeScript: "incremental" tsconfigs (apps/portal, apps/api) write this even with --noEmit
+*.tsbuildinfo
+
 # ui
 dist/
 
