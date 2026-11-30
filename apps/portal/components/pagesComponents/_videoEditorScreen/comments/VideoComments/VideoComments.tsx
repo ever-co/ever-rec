@@ -75,8 +75,7 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
     // Give the draft back (unless a new one was started meanwhile) so a refused or failed post
     // does not cost the user what they typed. The user is logged in here, so the reason is not
     // a missing login.
-    const restoreDraft = () =>
-      setUserComment((current) => current || content);
+    const restoreDraft = () => setUserComment((current) => current || content);
 
     try {
       const response = await addComment(
@@ -94,7 +93,7 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
 
       // Functional update: the list may have changed while the request was in flight.
       setComments((prev) => [response.data, ...(prev || [])]);
-    } catch (e) {
+    } catch {
       // A network error or an HTTP rejection. No automatic retry: the server may have stored it.
       restoreDraft();
       errorMessage(t('toasts.thereProblem'));

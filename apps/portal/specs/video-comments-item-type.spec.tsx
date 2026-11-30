@@ -131,23 +131,29 @@ describe('comment box item type', () => {
     await render();
     await typeAndPost('  hi  ');
 
-    expect(mockAddComment).toHaveBeenCalledWith('video', 'u1', 'i1', 'hi', false);
+    expect(mockAddComment).toHaveBeenCalledWith(
+      'video',
+      'u1',
+      'i1',
+      'hi',
+      false,
+    );
   });
 
   // A post the API refuses must not eat the draft, and must not claim the user is logged out.
   it('gives the draft back and shows the API reason when the post is refused', async () => {
     mockAddComment.mockResolvedValue({
       data: null,
-      message: 'Comment cannot be longer than 5000 characters.',
+      message: 'Comment cannot be longer than 2000 characters.',
     });
     await render();
     await typeAndPost('a long thought');
 
-    expect(
-      (container.querySelector('input') as HTMLInputElement).value,
-    ).toBe('a long thought');
+    expect((container.querySelector('input') as HTMLInputElement).value).toBe(
+      'a long thought',
+    );
     expect(mockErrorMessage).toHaveBeenCalledWith(
-      'Comment cannot be longer than 5000 characters.',
+      'Comment cannot be longer than 2000 characters.',
     );
     expect(mockErrorMessage).not.toHaveBeenCalledWith('toasts.loginToComment');
   });
@@ -165,9 +171,9 @@ describe('comment box item type', () => {
     await render();
     await typeAndPost('hello again');
 
-    expect(
-      (container.querySelector('input') as HTMLInputElement).value,
-    ).toBe('hello again');
+    expect((container.querySelector('input') as HTMLInputElement).value).toBe(
+      'hello again',
+    );
     expect(mockErrorMessage).toHaveBeenCalledWith('toasts.thereProblem');
 
     // Posting works again without remounting, and is not retried automatically.
@@ -182,9 +188,9 @@ describe('comment box item type', () => {
     await render();
     await typeAndPost('hi');
 
-    expect(
-      (container.querySelector('input') as HTMLInputElement).value,
-    ).toBe('');
+    expect((container.querySelector('input') as HTMLInputElement).value).toBe(
+      '',
+    );
   });
 
   it('keeps treating the item as a video by default', async () => {
