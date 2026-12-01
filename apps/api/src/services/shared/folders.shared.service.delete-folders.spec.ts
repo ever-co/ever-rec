@@ -8,8 +8,30 @@ import { createFakeRealtimeDb } from './fake-realtime-db';
 import { ItemType } from '../../interfaces/_types';
 
 const mockDb = createFakeRealtimeDb();
+// Set by a test: the update of the item list fails.
+let mockFailItemUpdate = false;
 jest.mock('firebase-admin', () => ({
-  database: (...args: any[]) => (mockDb.admin.database as any)(...args),
+  database: (...args: any[]) => {
+    const db = (mockDb.admin.database as any)(...args);
+    return {
+      ref: (path: string) => {
+        // Like the real database: a path with ".", "#", "$", "[" or "]" throws.
+        if (/[.#$[\]]/.test(path)) {
+          throw new Error(`invalid path = "${path}"`);
+        }
+        const ref = db.ref(path);
+        if (mockFailItemUpdate && /\/(screenshots|videos)$/.test(path)) {
+          return {
+            ...ref,
+            update: async () => {
+              throw new Error('write failed');
+            },
+          };
+        }
+        return ref;
+      },
+    };
+  },
 }));
 
 const uid = 'uid-owner';
@@ -56,6 +78,7 @@ describe.each<[ItemType, string, string]>([
     beforeEach(() => {
       jest.spyOn(console, 'log').mockImplementation(() => undefined);
       service = new FoldersSharedService();
+      mockFailItemUpdate = false;
       mockDb.writes = [];
       mockDb.staleReads = {};
       // Folder A holds subfolder A1; folder B is another root folder.
@@ -139,6 +162,70 @@ describe.each<[ItemType, string, string]>([
       expect(files().atRoot).toEqual(item('atRoot', false));
       expect(Object.keys(folders()).sort()).toEqual(['A', 'B']);
       expect(folders().A.children ?? []).toEqual([]);
+    });
+
+    it('keeps the subfolder ids of the other folders, so deleting one later moves its subfolder items', async () => {
+      folders().B.children = ['B1'];
+      folders().B1 = folder('B1', 'B', 1);
+      files().inB1 = item('inB1', 'B1');
+
+      await service.deleteImageVideoFolders(uid, 'A', itemType, true);
+
+      expect(folders().B.children).toEqual(['B1']);
+
+      await service.deleteImageVideoFolders(uid, 'B', itemType, true);
+
+      expect(files().inB1).toEqual({
+        ...item('inB1', 'B1'),
+        parentId: false,
+        trash: true,
+      });
+      expect(Object.keys(folders() ?? {})).toEqual([]);
+    });
+
+    it('a folder whose children an earlier delete stored as folder objects: its subfolder items go to the Trash', async () => {
+      folders().B.children = [{ ...folder('B1', 'B', 1), id: 'B1' }];
+      folders().B1 = folder('B1', 'B', 1);
+      files().inB1 = item('inB1', 'B1');
+
+      await service.deleteImageVideoFolders(uid, 'B', itemType, true);
+
+      expect(files().inB1).toEqual({
+        ...item('inB1', 'B1'),
+        parentId: false,
+        trash: true,
+      });
+      expect(Object.keys(folders()).sort()).toEqual(['A', 'A1']);
+    });
+
+    it('a user with no items can delete a folder', async () => {
+      delete mockDb.data.users[uid][filesKey];
+
+      await service.deleteImageVideoFolders(uid, 'A', itemType, true);
+
+      expect(Object.keys(folders()).sort()).toEqual(['B']);
+      expect(
+        mockDb.writes.some((path) =>
+          path.startsWith(`users/${uid}/${filesKey}`),
+        ),
+      ).toBe(false);
+    });
+
+    it('when the item write fails, the folders stay, so a new delete can move the items', async () => {
+      mockFailItemUpdate = true;
+
+      const result = await service.deleteImageVideoFolders(
+        uid,
+        'A',
+        itemType,
+        true,
+      );
+
+      expect(result).toMatchObject({
+        message: 'Error while trying to delete folders',
+      });
+      expect(Object.keys(folders()).sort()).toEqual(['A', 'A1', 'B']);
+      expect(files().inA).toEqual(item('inA', 'A'));
     });
   },
 );

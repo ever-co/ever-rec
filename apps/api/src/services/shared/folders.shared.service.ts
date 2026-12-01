@@ -113,6 +113,27 @@ export class FoldersSharedService {
     return ids;
   }
 
+  /**
+   * The id of the folder and of every folder under it, found from the stored `parentId` of each
+   * folder. Not from the `children` of a populated tree: an earlier delete could store the
+   * `children` of another folder as folder objects, and then the tree has no subfolders for it.
+   */
+  findFolderAndSubfolderIds(folders: IDbFolder[], folderId: string): string[] {
+    const ids: string[] = [folderId];
+
+    // Each pass adds the folders whose parent is already listed. A folder is listed only once, so
+    // a loop of parents ends.
+    for (let i = 0; i < ids.length; i += 1) {
+      folders.forEach((folder) => {
+        if (folder.parentId === ids[i] && !ids.includes(folder.id)) {
+          ids.push(folder.id);
+        }
+      });
+    }
+
+    return ids;
+  }
+
   // idk i havent written this to accept workspace folders too, probably had a reason.
   // TODO: maybe add worspace logic here too if similar
   async deleteImageVideoFolders(
@@ -135,16 +156,11 @@ export class FoldersSharedService {
       if (foldersVal) {
         const folders = this.parseFoldersFromDb(foldersVal);
         const rawFolderData = folders.find((x) => x.id === folderId);
-        const populatedFolders = await this.mapDbFoldersToTreeArray(
-          uid,
-          true,
-          itemType,
+        // From the stored parent links, not from mapDbFoldersToTreeArray: it replaced the
+        // `children` ids of the other folders on the same level with folder objects, and the
+        // folders are written back below.
+        const idsToDelete = this.findFolderAndSubfolderIds(
           folders,
-          rawFolderData.nestLevel,
-        );
-        const folderToDelete = populatedFolders.find((x) => x.id === folderId);
-        const idsToDelete = this.findFoldersToDeleteIds(
-          folderToDelete,
           rawFolderData.id,
         );
 
@@ -190,12 +206,12 @@ export class FoldersSharedService {
           undefined,
           forceRemove,
         );
-        if (folders && filesVal) {
-          await Promise.all([
-            foldersRef.set(foldersObj),
-            Object.keys(fileUpdates).length > 0 && filesRef.update(fileUpdates),
-          ]);
+        // The items first: if that write fails, the folders are still there and a new delete
+        // moves the items. The folders are written for a user with no items too.
+        if (Object.keys(fileUpdates).length > 0) {
+          await filesRef.update(fileUpdates);
         }
+        await foldersRef.set(foldersObj);
       }
     } catch (e) {
       console.log(e);
