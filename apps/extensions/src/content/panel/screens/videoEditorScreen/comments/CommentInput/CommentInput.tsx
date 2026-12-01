@@ -1,11 +1,12 @@
-import { FC, useRef, useState, useEffect } from 'react';
+import { FC, KeyboardEvent, useRef, useState, useEffect } from 'react';
 import * as styles from './CommentInput.module.scss';
 import { IComment } from '../CommentElement/CommentElement';
 import { useTranslation } from 'react-i18next';
 
 interface ICommentInputProps {
   comment: IComment;
-  handleSave: (comment: IComment, newCommentValue: string) => void;
+  // Resolves once the save is done: the editor closes on a saved edit and stays open otherwise.
+  handleSave: (comment: IComment, newCommentValue: string) => Promise<void>;
   handleCancel: (commentId: string) => void;
 }
 
@@ -16,26 +17,36 @@ const CommentInput: FC<ICommentInputProps> = ({
 }) => {
   const { t } = useTranslation();
   const ref = useRef<HTMLInputElement>(null);
-  const disabled = useRef(false);
+  // Set while a save is in flight, so a second Enter or click does not send it again.
+  const saving = useRef(false);
   const initialValue = useRef(comment.content);
   const [inputValue, setInputValue] = useState(comment.content);
 
   useEffect(() => {
-    if (!ref.current) return;
+    ref.current?.focus();
+  }, []);
 
-    ref.current.focus();
+  const save = async (value: string) => {
+    if (saving.current) return;
+    saving.current = true;
 
-    const handleKeyboardEvent = async (e: KeyboardEvent) => {
-      if (e.key !== 'Enter') return;
-      if (!ref.current) return;
+    try {
+      await handleSave(comment, value);
+    } finally {
+      // A saved edit closes the editor. If it is still open, the edit was refused or the
+      // request failed: let the user save again.
+      saving.current = false;
+    }
+  };
 
-      !disabled.current && handleSave(comment, ref.current.value);
-
-      disabled.current = true;
-    };
-
-    ref.current.addEventListener('keydown', (e) => handleKeyboardEvent(e));
-  }, [comment, handleSave]);
+  // The Enter that confirms an input method candidate (Chinese, Japanese, Korean) is not a save.
+  // Safari ends the composition before that keydown, so there isComposing is false and only
+  // keyCode 229 ("processed by the input method") shows it.
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return;
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    void save(inputValue);
+  };
 
   return (
     <div className={styles.commentEdit}>
@@ -44,6 +55,7 @@ const CommentInput: FC<ICommentInputProps> = ({
         type="text"
         value={inputValue}
         onChange={(e) => setInputValue(e.target.value)}
+        onKeyDown={handleKeyDown}
       />
 
       <div className={styles.commentEditButtons}>
@@ -53,10 +65,7 @@ const CommentInput: FC<ICommentInputProps> = ({
         <button
           className={styles.saveButton}
           disabled={initialValue.current === inputValue || inputValue === ''}
-          onClick={() => {
-            !disabled.current && handleSave(comment, inputValue);
-            disabled.current = true;
-          }}
+          onClick={() => void save(inputValue)}
         >
           {t('common.save')}
         </button>

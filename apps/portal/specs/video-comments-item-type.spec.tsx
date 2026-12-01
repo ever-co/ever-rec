@@ -347,3 +347,172 @@ describe('Enter and the comment draft', () => {
     expect(mockAddComment).toHaveBeenCalledTimes(1);
   });
 });
+
+// The edit field of a comment saves on Enter in that field. The Enter that confirms an input
+// method candidate is not a save, and an edit that is not saved (refused by the API, a failed
+// request, an empty field) keeps the editor open, says why, and lets the user save again.
+describe('editing a comment', () => {
+  // Answers queued with mockResolvedValueOnce must not reach the next test.
+  beforeEach(() => mockUpdateComment.mockReset());
+
+  const editField = () => container.querySelectorAll('input')[1];
+
+  const openEditor = async () => {
+    mockGetUpdatedComments.mockResolvedValue({
+      comments: [{ id: 'c0', content: 'old', isOwn: true }],
+    });
+    await render();
+    await act(async () => {
+      (
+        container.querySelector('[data-testid="edit-c0"]') as HTMLElement
+      ).click();
+    });
+    return editField();
+  };
+
+  const clickSave = () =>
+    act(async () => {
+      const save = Array.from(container.querySelectorAll('button')).find(
+        (button) => button.textContent === 'common.save',
+      ) as HTMLButtonElement;
+      save.click();
+    });
+
+  it('does not save on the Enter that confirms an input method candidate', async () => {
+    mockUpdateComment.mockResolvedValue({ data: { content: 'nihao' } });
+    const input = await openEditor();
+    await typeInto(input, 'nihao');
+
+    await pressEnter(input, { isComposing: true });
+
+    expect(mockUpdateComment).not.toHaveBeenCalled();
+    expect(editField()).toBe(input);
+
+    // Once the text is confirmed, Enter saves it.
+    await pressEnter(input);
+    expect(mockUpdateComment).toHaveBeenCalledTimes(1);
+    expect(mockUpdateComment).toHaveBeenCalledWith(
+      'video',
+      'u1',
+      'i1',
+      'c0',
+      'nihao',
+      false,
+    );
+  });
+
+  it('does not save on the Safari keydown that confirms a candidate (keyCode 229)', async () => {
+    mockUpdateComment.mockResolvedValue({ data: { content: 'nihao' } });
+    const input = await openEditor();
+    await typeInto(input, 'nihao');
+
+    await pressEnter(input, { keyCode: 229 });
+
+    expect(mockUpdateComment).not.toHaveBeenCalled();
+    expect(editField()).toBe(input);
+
+    await pressEnter(input, { keyCode: 13 });
+    expect(mockUpdateComment).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the reason of a refused edit and sends one request on a retry', async () => {
+    mockUpdateComment
+      .mockResolvedValueOnce({
+        data: null,
+        message: 'Comment cannot be longer than 2000 characters.',
+      })
+      .mockResolvedValueOnce({ data: { content: 'shorter' } });
+    const input = await openEditor();
+    await typeInto(input, 'a long thought');
+
+    await pressEnter(input);
+
+    expect(mockUpdateComment).toHaveBeenCalledTimes(1);
+    expect(mockErrorMessage).toHaveBeenCalledWith(
+      'Comment cannot be longer than 2000 characters.',
+    );
+    expect(editField()).toBe(input);
+
+    await typeInto(input, 'shorter');
+    await pressEnter(input);
+
+    expect(mockUpdateComment).toHaveBeenCalledTimes(2);
+    expect(mockUpdateComment).toHaveBeenLastCalledWith(
+      'video',
+      'u1',
+      'i1',
+      'c0',
+      'shorter',
+      false,
+    );
+    // The saved edit closes the editor.
+    expect(editField()).toBeUndefined();
+    expect(container.textContent).toContain('shorter');
+  });
+
+  it('falls back to a generic message when the refusal has no reason', async () => {
+    mockUpdateComment.mockResolvedValue({ data: null });
+    const input = await openEditor();
+    await typeInto(input, 'edited');
+
+    await clickSave();
+
+    expect(mockErrorMessage).toHaveBeenCalledWith('toasts.thereProblem');
+    expect(editField()).toBe(input);
+  });
+
+  it('shows a generic message and lets Save retry when the request rejects', async () => {
+    mockUpdateComment
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockResolvedValueOnce({ data: { content: 'edited' } });
+    const input = await openEditor();
+    await typeInto(input, 'edited');
+
+    await clickSave();
+
+    expect(mockErrorMessage).toHaveBeenCalledWith('toasts.thereProblem');
+    expect(editField()).toBe(input);
+
+    await clickSave();
+
+    expect(mockUpdateComment).toHaveBeenCalledTimes(2);
+    expect(editField()).toBeUndefined();
+  });
+
+  it('saves with Save after Enter in an empty field', async () => {
+    mockUpdateComment.mockResolvedValue({ data: { content: 'new text' } });
+    const input = await openEditor();
+    await typeInto(input, '');
+
+    await pressEnter(input);
+
+    expect(mockUpdateComment).not.toHaveBeenCalled();
+    expect(editField()).toBe(input);
+
+    await typeInto(input, 'new text');
+    await clickSave();
+
+    expect(mockUpdateComment).toHaveBeenCalledTimes(1);
+    expect(editField()).toBeUndefined();
+  });
+
+  it('sends one request when Enter is pressed again while a save is in flight', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    mockUpdateComment.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const input = await openEditor();
+    await typeInto(input, 'edited');
+
+    await pressEnter(input);
+    await pressEnter(input);
+    await clickSave();
+
+    expect(mockUpdateComment).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish({ data: { content: 'edited' } }));
+    expect(editField()).toBeUndefined();
+  });
+});
