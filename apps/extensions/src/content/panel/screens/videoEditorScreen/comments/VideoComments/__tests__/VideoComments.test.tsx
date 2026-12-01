@@ -5,8 +5,10 @@ import { render } from '@/test/render';
 import {
   addComment,
   getUpdatedComments,
+  updateComment,
 } from '@/app/services/api/imageandvideo';
 import { errorMessage } from '@/app/services/helpers/toastMessages';
+import type { IComment } from '../../CommentElement/CommentElement';
 import VideoComments from '../VideoComments';
 
 // The extension's comment box (under a video, an image and a workspace image) cleared the draft
@@ -28,15 +30,27 @@ jest.mock('@/app/services/api/imageandvideo', () => ({
   updateComment: jest.fn(),
   deleteComment: jest.fn(),
 }));
-// The posted comments are not under test.
+// The posted comments are not under test. The mock keeps what the box last gave each comment
+// (whether its editor is open, and the save and edit handlers) so a test can drive an edit.
+interface IElementProps {
+  comment: IComment;
+  isEditing: boolean;
+  handleSave: (comment: IComment, newCommentValue: string) => Promise<void>;
+  commentEditHandler: (commentId: string, commentContent: string) => void;
+}
+const mockElementProps: Record<string, IElementProps> = {};
 jest.mock('../../CommentElement/CommentElement', () => ({
   __esModule: true,
-  default: ({ comment }: { comment: { content: string } }) => (
-    <p data-testid="comment">{comment.content}</p>
-  ),
+  default: (props: IElementProps) => {
+    mockElementProps[props.comment.id] = props;
+    return <p data-testid="comment">{props.comment.content}</p>;
+  },
 }));
 
 const mockAddComment = addComment as unknown as jest.Mock<
+  (...args: unknown[]) => Promise<unknown>
+>;
+const mockUpdateComment = updateComment as unknown as jest.Mock<
   (...args: unknown[]) => Promise<unknown>
 >;
 const mockGetUpdatedComments = getUpdatedComments as unknown as jest.Mock<
@@ -237,5 +251,125 @@ describe('extension comment box', () => {
     await settle();
 
     expect(mockAddComment).not.toHaveBeenCalled();
+  });
+});
+
+// Saving an edit of one's own comment logged the API's refusal (an edit of only spaces, or over
+// 2000 characters) to the console, so the user saw nothing happen. A request that failed outright
+// (no network, a 500) rejected the save with nothing to catch it, and again said nothing.
+describe('editing a comment', () => {
+  const OWN_COMMENT = {
+    id: 'c1',
+    content: 'hi',
+    timestamp: 0,
+    isOwn: true,
+    isEdited: false,
+  };
+  const REFUSED = {
+    status: 'error',
+    message: 'Comment cannot be empty.',
+    error: null,
+    data: null,
+  };
+
+  // What the box last gave the posted comment.
+  const element = () => mockElementProps[OWN_COMMENT.id];
+
+  const openEditor = async () => {
+    const { container } = await renderBox();
+    act(() => {
+      element().commentEditHandler(OWN_COMMENT.id, OWN_COMMENT.content);
+    });
+    expect(element().isEditing).toBe(true);
+    return container;
+  };
+
+  const save = (value: string) =>
+    act(async () => {
+      await element().handleSave(element().comment, value);
+    });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    Object.keys(mockElementProps).forEach((id) => delete mockElementProps[id]);
+    mockGetUpdatedComments.mockResolvedValue({ comments: [OWN_COMMENT] });
+  });
+
+  it('shows the API reason and leaves the editor open when the edit is refused', async () => {
+    mockUpdateComment.mockResolvedValue(REFUSED);
+    const container = await openEditor();
+    await save('   ');
+
+    expect(mockUpdateComment).toHaveBeenCalledWith(
+      'video',
+      'u1',
+      'i1',
+      'c1',
+      '   ',
+      false,
+    );
+    expect(mockErrorMessage).toHaveBeenCalledWith('Comment cannot be empty.');
+    expect(element().isEditing).toBe(true);
+    expect(
+      container.querySelector('[data-testid="comment"]'),
+    ).toHaveTextContent('hi');
+  });
+
+  it('shows a generic message when the refusal gives no reason', async () => {
+    mockUpdateComment.mockResolvedValue({ ...REFUSED, message: '' });
+    await openEditor();
+    await save('a long thought');
+
+    expect(mockErrorMessage).toHaveBeenCalledWith('toasts.thereProblem');
+    expect(element().isEditing).toBe(true);
+  });
+
+  it('shows a generic message and does not reject when the request fails', async () => {
+    mockUpdateComment.mockRejectedValueOnce(new Error('Network Error'));
+    await openEditor();
+    await act(async () => {
+      await expect(
+        element().handleSave(element().comment, 'offline edit'),
+      ).resolves.toBeUndefined();
+    });
+
+    expect(mockErrorMessage).toHaveBeenCalledWith('toasts.thereProblem');
+    expect(element().isEditing).toBe(true);
+    // Not retried on its own.
+    expect(mockUpdateComment).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the edit again when saved after a refusal, and updates the comment on success', async () => {
+    mockUpdateComment.mockResolvedValueOnce(REFUSED).mockResolvedValueOnce({
+      status: 'success',
+      message: 'Success!',
+      error: null,
+      data: { id: 'c1', content: 'hello', timestamp: 0, isEdited: true },
+    });
+    const container = await openEditor();
+    await save('   ');
+
+    expect(mockErrorMessage).toHaveBeenCalledWith('Comment cannot be empty.');
+    expect(element().isEditing).toBe(true);
+
+    await save('hello');
+
+    expect(mockUpdateComment).toHaveBeenCalledTimes(2);
+    expect(mockUpdateComment).toHaveBeenLastCalledWith(
+      'video',
+      'u1',
+      'i1',
+      'c1',
+      'hello',
+      false,
+    );
+    expect(
+      container.querySelector('[data-testid="comment"]'),
+    ).toHaveTextContent('hello');
+    expect(element().comment.isEdited).toBe(true);
+    // The author and the viewer's ownership stay; the editor closes.
+    expect(element().comment.isOwn).toBe(true);
+    expect(element().isEditing).toBe(false);
+    expect(mockErrorMessage).toHaveBeenCalledTimes(1);
   });
 });
