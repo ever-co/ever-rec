@@ -158,8 +158,9 @@ describe('CommentInput', () => {
     expect(handleSave).toHaveBeenCalledWith(comment, 'new text');
   });
 
-  // The API marks every saved comment edited, so saving the unchanged text showed the edited
-  // label on a comment nobody changed. Save was disabled for it; Enter was not.
+  // The unchanged text is not an edit, so no request is sent for it. The API ignores an unchanged
+  // edit too and keeps the edited flag; the client check skips the request. Save was disabled for
+  // the unchanged text; Enter was not.
   it('does not save on Enter when the text is unchanged', async () => {
     const { input, save } = mount();
 

@@ -501,8 +501,9 @@ describe('editing a comment', () => {
     expect(editField()).toBeUndefined();
   });
 
-  // The API marks every saved comment edited, so saving the unchanged text showed the edited
-  // label on a comment nobody changed. Save was disabled for it; Enter was not.
+  // The unchanged text is not an edit, so no request is sent for it. The API ignores an unchanged
+  // edit too and keeps the edited flag; the client check skips the request. Save was disabled for
+  // the unchanged text; Enter was not. The mock answers the later save of the changed text.
   it('does not save on Enter when the text is unchanged, and saves the edited text', async () => {
     mockUpdateComment.mockResolvedValue({
       data: { content: 'old, edited', isEdited: true },
@@ -530,6 +531,8 @@ describe('editing a comment', () => {
     expect(container.textContent).toContain('old, edited');
   });
 
+  // The mock answers with isEdited: true only so that a request sent by mistake would show as an
+  // edited comment and fail this test.
   it('closes the editor without a request when the save gets the unchanged text', async () => {
     mockUpdateComment.mockResolvedValue({
       data: { content: 'old', isEdited: true },
