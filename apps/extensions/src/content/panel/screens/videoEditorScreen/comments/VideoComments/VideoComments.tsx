@@ -138,33 +138,43 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
     });
   };
 
+  // The editor stays open unless the edit is saved, so the user can change the text and try again.
   const handleSave = async (comment: IComment, newCommentValue: string) => {
     if (!newCommentValue) return;
 
-    const response = await updateComment(
-      itemType,
-      itemOwnerId,
-      itemId,
-      comment.id,
-      newCommentValue,
-      false,
-    );
-
-    if (!response.data) return console.log(response.message);
-
-    const updatedComment: IComment = { ...comment, ...response.data };
-
-    setComments((prevComments) => {
-      if (!prevComments) return null;
-
-      const newComments = prevComments.map((comment) =>
-        comment.id === updatedComment.id ? updatedComment : comment,
+    try {
+      const response = await updateComment(
+        itemType,
+        itemOwnerId,
+        itemId,
+        comment.id,
+        newCommentValue,
+        false,
       );
 
-      return newComments;
-    });
+      // The API refuses an edit of only spaces or over 2000 characters with no data and a reason.
+      if (!response?.data) {
+        errorMessage(response?.message || t('toasts.thereProblem'));
+        return;
+      }
 
-    commentEditCancel(comment.id);
+      const updatedComment: IComment = { ...comment, ...response.data };
+
+      setComments((prevComments) => {
+        if (!prevComments) return null;
+
+        const newComments = prevComments.map((comment) =>
+          comment.id === updatedComment.id ? updatedComment : comment,
+        );
+
+        return newComments;
+      });
+
+      commentEditCancel(comment.id);
+    } catch {
+      // A network error or an HTTP rejection. No automatic retry: the server may have stored it.
+      errorMessage(t('toasts.thereProblem'));
+    }
   };
 
   const deleteCommentHandler = async (commentId: string) => {
