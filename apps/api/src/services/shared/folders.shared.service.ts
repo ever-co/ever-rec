@@ -95,24 +95,6 @@ export class FoldersSharedService {
     return foldersResult;
   }
 
-  findFoldersToDeleteIds(
-    folder: IDbFolder | DbFolderDataRaw,
-    folderId: string,
-    idsProps?: string[],
-  ) {
-    const ids: string[] = idsProps || [folderId];
-
-    if (folder.children) {
-      const children = folder.children as IDbFolder[];
-      for (let i = 0; i < children.length; i += 1) {
-        ids.push(children[i].id);
-        this.findFoldersToDeleteIds(children[i], children[i].id, ids);
-      }
-    }
-
-    return ids;
-  }
-
   /**
    * The id of the folder and of every folder under it, found from the stored `parentId` of each
    * folder. Not from the `children` of a populated tree: an earlier delete could store the
@@ -180,13 +162,16 @@ export class FoldersSharedService {
         const foldersObj = folders
           .map((x) => {
             if (Array.isArray(x.children)) {
-              const parentIndex = x.children.findIndex(
-                (y) => y === rawFolderData.id,
-              );
-
-              if (parentIndex !== -1) {
-                x.children.splice(parentIndex, 1);
-              }
+              // An earlier delete could store folder objects here: keep ids only, so the deleted
+              // folder is found and the other children stay readable.
+              x.children = (x.children as unknown[])
+                .map((y) =>
+                  typeof y === 'string' ? y : (y as { id?: string } | null)?.id,
+                )
+                .filter(
+                  (y): y is string =>
+                    typeof y === 'string' && y !== rawFolderData.id,
+                );
             }
 
             return x;

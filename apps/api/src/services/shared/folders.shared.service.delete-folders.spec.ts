@@ -198,6 +198,20 @@ describe.each<[ItemType, string, string]>([
       expect(Object.keys(folders()).sort()).toEqual(['A', 'A1']);
     });
 
+    it('deleting a subfolder whose parent stores its children as folder objects leaves only ids, without the deleted one', async () => {
+      folders().B.children = [
+        { ...folder('B1', 'B', 1), id: 'B1' },
+        { ...folder('B2', 'B', 1), id: 'B2' },
+      ];
+      folders().B1 = folder('B1', 'B', 1);
+      folders().B2 = folder('B2', 'B', 1);
+
+      await service.deleteImageVideoFolders(uid, 'B1', itemType, true);
+
+      expect(folders().B.children).toEqual(['B2']);
+      expect(Object.keys(folders()).sort()).toEqual(['A', 'A1', 'B', 'B2']);
+    });
+
     it('a user with no items can delete a folder', async () => {
       delete mockDb.data.users[uid][filesKey];
 
