@@ -95,19 +95,22 @@ export class FoldersSharedService {
     return foldersResult;
   }
 
-  findFoldersToDeleteIds(
-    folder: IDbFolder | DbFolderDataRaw,
-    folderId: string,
-    idsProps?: string[],
-  ) {
-    const ids: string[] = idsProps || [folderId];
+  /**
+   * The id of the folder and of every folder under it, found from the stored `parentId` of each
+   * folder. Not from the `children` of a populated tree: an earlier delete could store the
+   * `children` of another folder as folder objects, and then the tree has no subfolders for it.
+   */
+  findFolderAndSubfolderIds(folders: IDbFolder[], folderId: string): string[] {
+    const ids: string[] = [folderId];
 
-    if (folder.children) {
-      const children = folder.children as IDbFolder[];
-      for (let i = 0; i < children.length; i += 1) {
-        ids.push(children[i].id);
-        this.findFoldersToDeleteIds(children[i], children[i].id, ids);
-      }
+    // Each pass adds the folders whose parent is already listed. A folder is listed only once, so
+    // a loop of parents ends.
+    for (let i = 0; i < ids.length; i += 1) {
+      folders.forEach((folder) => {
+        if (folder.parentId === ids[i] && !ids.includes(folder.id)) {
+          ids.push(folder.id);
+        }
+      });
     }
 
     return ids;
@@ -135,23 +138,23 @@ export class FoldersSharedService {
       if (foldersVal) {
         const folders = this.parseFoldersFromDb(foldersVal);
         const rawFolderData = folders.find((x) => x.id === folderId);
-        const populatedFolders = await this.mapDbFoldersToTreeArray(
-          uid,
-          true,
-          itemType,
+        // From the stored parent links, not from mapDbFoldersToTreeArray: it replaced the
+        // `children` ids of the other folders on the same level with folder objects, and the
+        // folders are written back below.
+        const idsToDelete = this.findFolderAndSubfolderIds(
           folders,
-          rawFolderData.nestLevel,
-        );
-        const folderToDelete = populatedFolders.find((x) => x.id === folderId);
-        const idsToDelete = this.findFoldersToDeleteIds(
-          folderToDelete,
           rawFolderData.id,
         );
 
+        // The items of the deleted folders go to the Trash, with the fields the trash route
+        // writes. Only those two fields of those items are written: the other items stay as
+        // they are.
+        const fileUpdates: Record<string, boolean> = {};
         if (filesVal) {
-          idsToDelete.forEach((x) => {
-            if (filesVal[x]) {
-              delete filesVal[x];
+          Object.entries(filesVal).forEach(([itemId, file]) => {
+            if (file?.parentId && idsToDelete.includes(file.parentId)) {
+              fileUpdates[`${itemId}/parentId`] = false;
+              fileUpdates[`${itemId}/trash`] = true;
             }
           });
         }
@@ -159,13 +162,16 @@ export class FoldersSharedService {
         const foldersObj = folders
           .map((x) => {
             if (Array.isArray(x.children)) {
-              const parentIndex = x.children.findIndex(
-                (y) => y === rawFolderData.id,
-              );
-
-              if (parentIndex !== -1) {
-                x.children.splice(parentIndex, 1);
-              }
+              // An earlier delete could store folder objects here: keep ids only, so the deleted
+              // folder is found and the other children stay readable.
+              x.children = (x.children as unknown[])
+                .map((y) =>
+                  typeof y === 'string' ? y : (y as { id?: string } | null)?.id,
+                )
+                .filter(
+                  (y): y is string =>
+                    typeof y === 'string' && y !== rawFolderData.id,
+                );
             }
 
             return x;
@@ -185,12 +191,12 @@ export class FoldersSharedService {
           undefined,
           forceRemove,
         );
-        if (folders && filesVal) {
-          await Promise.all([
-            foldersRef.set(foldersObj),
-            filesRef.set(filesVal),
-          ]);
+        // The items first: if that write fails, the folders are still there and a new delete
+        // moves the items. The folders are written for a user with no items too.
+        if (Object.keys(fileUpdates).length > 0) {
+          await filesRef.update(fileUpdates);
         }
+        await foldersRef.set(foldersObj);
       }
     } catch (e) {
       console.log(e);
