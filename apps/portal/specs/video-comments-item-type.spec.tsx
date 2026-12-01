@@ -21,7 +21,9 @@ jest.mock('components/controls/AppButton2', () => ({
   ),
 }));
 // A comment shows its text and an Edit button; while it is edited it shows the real edit input
-// (CommentInput), which saves on Enter in its own field.
+// (CommentInput), which saves on Enter in its own field. The mock keeps what the box last gave
+// each comment, so a test can also call the box's save handler directly.
+const mockElementProps: Record<string, any> = {};
 jest.mock(
   'components/pagesComponents/_videoEditorScreen/comments/CommentElement/CommentElement',
   () => {
@@ -30,14 +32,16 @@ jest.mock(
     ).default;
     return {
       __esModule: true,
-      default: ({
-        comment,
-        isEditing,
-        handleSave,
-        commentEditHandler,
-        commentEditCancel,
-      }: any) =>
-        isEditing ? (
+      default: (props: any) => {
+        mockElementProps[props.comment.id] = props;
+        const {
+          comment,
+          isEditing,
+          handleSave,
+          commentEditHandler,
+          commentEditCancel,
+        } = props;
+        return isEditing ? (
           <CommentInput
             comment={comment}
             handleSave={handleSave}
@@ -53,7 +57,8 @@ jest.mock(
               edit
             </button>
           </p>
-        ),
+        );
+      },
     };
   },
 );
@@ -494,6 +499,51 @@ describe('editing a comment', () => {
 
     expect(mockUpdateComment).toHaveBeenCalledTimes(1);
     expect(editField()).toBeUndefined();
+  });
+
+  // The API marks every saved comment edited, so saving the unchanged text showed the edited
+  // label on a comment nobody changed. Save was disabled for it; Enter was not.
+  it('does not save on Enter when the text is unchanged, and saves the edited text', async () => {
+    mockUpdateComment.mockResolvedValue({
+      data: { content: 'old, edited', isEdited: true },
+    });
+    const input = await openEditor();
+
+    await pressEnter(input);
+
+    expect(mockUpdateComment).not.toHaveBeenCalled();
+    expect(editField()).toBe(input);
+
+    await typeInto(input, 'old, edited');
+    await pressEnter(input);
+
+    expect(mockUpdateComment).toHaveBeenCalledTimes(1);
+    expect(mockUpdateComment).toHaveBeenCalledWith(
+      'video',
+      'u1',
+      'i1',
+      'c0',
+      'old, edited',
+      false,
+    );
+    expect(editField()).toBeUndefined();
+    expect(container.textContent).toContain('old, edited');
+  });
+
+  it('closes the editor without a request when the save gets the unchanged text', async () => {
+    mockUpdateComment.mockResolvedValue({
+      data: { content: 'old', isEdited: true },
+    });
+    await openEditor();
+
+    await act(async () => {
+      const { comment, handleSave } = mockElementProps.c0;
+      await handleSave(comment, 'old');
+    });
+
+    expect(mockUpdateComment).not.toHaveBeenCalled();
+    expect(editField()).toBeUndefined();
+    expect(mockElementProps.c0.comment.isEdited).not.toBe(true);
   });
 
   it('sends one request when Enter is pressed again while a save is in flight', async () => {

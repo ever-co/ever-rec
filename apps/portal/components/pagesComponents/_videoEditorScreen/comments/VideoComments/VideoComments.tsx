@@ -120,6 +120,11 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
   // The editor stays open unless the edit is saved, so the user can change the text and try again.
   const handleSave = async (comment: IComment, newCommentValue: string) => {
     if (!newCommentValue) return;
+    // The unchanged text is not an edit: the API would still mark the comment edited.
+    if (newCommentValue === comment.content) {
+      commentEditCancel(comment.id);
+      return;
+    }
 
     try {
       const response = await updateComment(

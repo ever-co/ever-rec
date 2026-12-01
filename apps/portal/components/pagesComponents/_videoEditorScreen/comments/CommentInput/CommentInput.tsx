@@ -21,6 +21,9 @@ const CommentInput: FC<ICommentInputProps> = ({
   const saving = useRef(false);
   const initialValue = useRef(comment.content);
   const [inputValue, setInputValue] = useState(comment.content);
+  // The one rule for Save and Enter: the API marks every saved comment edited, so saving the
+  // unchanged text would label a comment nobody changed, and an empty edit is not a comment.
+  const canSave = inputValue !== '' && inputValue !== initialValue.current;
 
   useEffect(() => {
     ref.current?.focus();
@@ -45,6 +48,7 @@ const CommentInput: FC<ICommentInputProps> = ({
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter') return;
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (!canSave) return;
     void save(inputValue);
   };
 
@@ -64,7 +68,7 @@ const CommentInput: FC<ICommentInputProps> = ({
         </button>
         <button
           className={styles.saveButton}
-          disabled={initialValue.current === inputValue || inputValue === ''}
+          disabled={!canSave}
           onClick={() => void save(inputValue)}
         >
           {t('common.save')}
