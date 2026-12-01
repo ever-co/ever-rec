@@ -246,19 +246,6 @@ export class AuthOrchestratorService {
     }
   }
 
-  /**
-   * Set user custom claims
-   */
-  async setUserCustomClaims(uid: string, claims: any): Promise<IDataResponse> {
-    try {
-      await this.userService.setCustomClaims(uid, claims);
-      return sendResponse({ message: 'Custom claims updated successfully' });
-    } catch (error: any) {
-      this.logger.error(`Failed to set custom claims: ${uid}`, error);
-      return sendError('Failed to update custom claims', error);
-    }
-  }
-
   // ==================== EMAIL METHODS ====================
 
   /**
