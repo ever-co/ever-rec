@@ -30,7 +30,13 @@
       "noSourceURL": "Questa immagine non ha un URL di origine.",
       "problemDeletingVideo": "Si è verificato un problema durante il tentativo di eliminare il tuo video.",
       "imageDeleted": "L'immagine è stata eliminata con successo!",
-      "problemDeletingImage": "Si è verificato un problema durante il tentativo di eliminare la tua immagine."
+      "problemDeletingImage": "Si è verificato un problema durante il tentativo di eliminare la tua immagine.",
+      "insufficientPermissions": "Autorizzazioni insufficienti.",
+      "fileLoaded": "File caricato con successo.",
+      "fileLoadedNamed": "File {{name}} caricato con successo.",
+      "imageSaved": "Immagine salvata.",
+      "imageSaveError": "Impossibile salvare l'immagine.",
+      "videoUploadFailed": "Impossibile caricare il video."
     },
     "noComments": "Nessun commento",
     "noItemData": "Nessun dato dell'elemento",

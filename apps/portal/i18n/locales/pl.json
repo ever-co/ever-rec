@@ -30,7 +30,13 @@
       "noSourceURL": "Ten obraz nie ma adresu URL źródła.",
       "problemDeletingVideo": "Wystąpił problem podczas próby usunięcia Twojego filmu.",
       "imageDeleted": "Obraz został usunięty pomyślnie!",
-      "problemDeletingImage": "Wystąpił problem podczas próby usunięcia Twojego obrazu."
+      "problemDeletingImage": "Wystąpił problem podczas próby usunięcia Twojego obrazu.",
+      "insufficientPermissions": "Niewystarczające uprawnienia.",
+      "fileLoaded": "Plik przesłany pomyślnie.",
+      "fileLoadedNamed": "Plik {{name}} przesłany pomyślnie.",
+      "imageSaved": "Obraz zapisany.",
+      "imageSaveError": "Nie udało się zapisać obrazu.",
+      "videoUploadFailed": "Nie udało się przesłać filmu."
     },
     "noComments": "Brak komentarzy",
     "noItemData": "Brak danych elementu",

@@ -30,7 +30,13 @@
       "noSourceURL": "Deze afbeelding heeft geen bron-URL.",
       "problemDeletingVideo": "Er was een probleem bij het verwijderen van uw video.",
       "imageDeleted": "De afbeelding is succesvol verwijderd!",
-      "problemDeletingImage": "Er was een probleem bij het verwijderen van uw afbeelding."
+      "problemDeletingImage": "Er was een probleem bij het verwijderen van uw afbeelding.",
+      "insufficientPermissions": "Onvoldoende rechten.",
+      "fileLoaded": "Bestand succesvol geüpload.",
+      "fileLoadedNamed": "Bestand {{name}} succesvol geüpload.",
+      "imageSaved": "Afbeelding opgeslagen.",
+      "imageSaveError": "De afbeelding kon niet worden opgeslagen.",
+      "videoUploadFailed": "De video kon niet worden geüpload."
     },
     "noComments": "Geen reacties",
     "noItemData": "Geen itemgegevens",

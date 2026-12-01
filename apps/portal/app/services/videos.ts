@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
+import i18n from 'i18next';
 import { errorHandler, requestErrorHandler } from './helpers/errors';
 import IEditorVideo, {
   DbVideoData,
@@ -69,9 +70,10 @@ const uploadVideo = async (
       videoDurationFormated,
     );
 
-    editorVideo && updateMessage(id, 'Video upload successfully!', 'success');
+    editorVideo &&
+      updateMessage(id, i18n.t('toasts.videoUploadedSuccess'), 'success');
   } catch (error: any) {
-    updateMessage(id, 'Video failed  uploading!', 'error');
+    updateMessage(id, i18n.t('hooks.toasts.videoUploadFailed'), 'error');
   }
 };
 
@@ -324,12 +326,12 @@ const uploadVideoFile = async (
     if (res.status === ResStatusEnum.error) {
       errorHandler(res);
     } else if (res.status === ResStatusEnum.success) {
-      successMessage('File loaded successfully');
+      successMessage(i18n.t('hooks.toasts.fileLoaded'));
     }
 
     getExplorerDataVideo(folderId);
   } else {
-    errorMessage('This file type is not supported.');
+    errorMessage(i18n.t('extras.fileTypeNotSupported'));
   }
 };
 

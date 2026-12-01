@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
+import i18n from 'i18next';
 import { errorHandler, requestErrorHandler } from './helpers/errors';
 import IEditorImage, {
   DbImgData,
@@ -111,16 +112,23 @@ const uploadFile = async (
       const subStr = filename.name.slice(0, 10);
       res &&
         successMessage(
-          `File ${multipleUpload ? (filename.name.length > 10 ? `${subStr}...` : filename.name) : ''} loaded successfully`,
+          multipleUpload
+            ? i18n.t('hooks.toasts.fileLoadedNamed', {
+                name:
+                  filename.name.length > 10 ? `${subStr}...` : filename.name,
+              })
+            : i18n.t('hooks.toasts.fileLoaded'),
         );
       getExplorerData(folderId);
     } catch (error: any) {
       errorHandler(error);
     }
   } else {
+    // A multiple upload also names the file.
     errorMessage(
-      // also check if multiple upload then show name
-      `This file type is not supported. ${multipleUpload ? file.name : ''}`,
+      multipleUpload
+        ? `${i18n.t('extras.fileTypeNotSupported')} ${file.name}`
+        : i18n.t('extras.fileTypeNotSupported'),
     );
   }
 };
@@ -242,14 +250,15 @@ const updateImage = async (
             itemPublicLink: image?.url as any,
           }),
         );
-        updateMessage(id, 'Email sent successfully.', 'success');
+        updateMessage(id, i18n.t('toasts.emailSent'), 'success');
       } else {
-        !disableNotification && updateMessage(id, 'Image saved!', 'success');
+        !disableNotification &&
+          updateMessage(id, i18n.t('hooks.toasts.imageSaved'), 'success');
       }
     } catch (error: any) {
       // errorHandler(error);
       console.log(error);
-      updateMessage(id, 'Error while saving image', 'error');
+      updateMessage(id, i18n.t('hooks.toasts.imageSaveError'), 'error');
     } finally {
       store.dispatch(PanelAC.setLoaderState(false));
     }

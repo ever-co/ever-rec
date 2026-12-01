@@ -30,7 +30,13 @@
       "noSourceURL": "此图片没有来源URL。",
       "problemDeletingVideo": "尝试删除您的视频时出现问题。",
       "imageDeleted": "图片已成功删除！",
-      "problemDeletingImage": "尝试删除您的图片时出现问题。"
+      "problemDeletingImage": "尝试删除您的图片时出现问题。",
+      "insufficientPermissions": "权限不足。",
+      "fileLoaded": "文件已成功上传。",
+      "fileLoadedNamed": "文件 {{name}} 已成功上传。",
+      "imageSaved": "图片已保存。",
+      "imageSaveError": "无法保存图片。",
+      "videoUploadFailed": "无法上传视频。"
     },
     "noComments": "暂无评论",
     "noItemData": "无项目数据",

@@ -30,7 +30,13 @@
       "noSourceURL": "Dieses Bild hat keine Quell-URL.",
       "problemDeletingVideo": "Beim Versuch, Ihr Video zu löschen, ist ein Problem aufgetreten.",
       "imageDeleted": "Das Bild wurde erfolgreich gelöscht!",
-      "problemDeletingImage": "Beim Versuch, Ihr Bild zu löschen, ist ein Problem aufgetreten."
+      "problemDeletingImage": "Beim Versuch, Ihr Bild zu löschen, ist ein Problem aufgetreten.",
+      "insufficientPermissions": "Unzureichende Berechtigungen.",
+      "fileLoaded": "Datei erfolgreich hochgeladen.",
+      "fileLoadedNamed": "Datei {{name}} erfolgreich hochgeladen.",
+      "imageSaved": "Bild gespeichert.",
+      "imageSaveError": "Das Bild konnte nicht gespeichert werden.",
+      "videoUploadFailed": "Das Video konnte nicht hochgeladen werden."
     },
     "noComments": "Keine Kommentare",
     "noItemData": "Keine Elementdaten",

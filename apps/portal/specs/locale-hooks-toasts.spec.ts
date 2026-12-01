@@ -17,6 +17,27 @@ const placeholders = (text: string): string[] =>
 
 const englishToasts = readToasts('en.json') as Record<string, string>;
 
+const readLocale = (file: string): Record<string, any> =>
+  JSON.parse(fs.readFileSync(path.join(localesDir, file), 'utf8'));
+
+// The toasts the services show (app/services/api/api.ts, videos.ts, workspace.ts, screenshots.ts),
+// with the placeholders each one is called with.
+const serviceToasts: [string, string[]][] = [
+  ['insufficientPermissions', []],
+  ['fileLoaded', []],
+  ['fileLoadedNamed', ['{{name}}']],
+  ['imageSaved', []],
+  ['imageSaveError', []],
+  ['videoUploadFailed', []],
+];
+
+// Strings outside hooks.toasts that the same services reuse.
+const reusedStrings: [string, string][] = [
+  ['extras', 'fileTypeNotSupported'],
+  ['toasts', 'videoUploadedSuccess'],
+  ['toasts', 'emailSent'],
+];
+
 describe('portal hooks.toasts locale strings', () => {
   it('finds all 13 locales', () => {
     expect(locales).toHaveLength(13);
@@ -47,4 +68,42 @@ describe('portal hooks.toasts locale strings', () => {
       }
     },
   );
+
+  it.each(locales)(
+    '%s has the service toasts, with the placeholders the services pass',
+    (file) => {
+      const toasts = readToasts(file);
+
+      for (const [key, expected] of serviceToasts) {
+        const text = toasts[key];
+        expect({ key, type: typeof text }).toEqual({ key, type: 'string' });
+        expect({ key, empty: (text as string).trim() === '' }).toEqual({
+          key,
+          empty: false,
+        });
+        expect({ key, placeholders: placeholders(text as string) }).toEqual({
+          key,
+          placeholders: expected,
+        });
+      }
+    },
+  );
+
+  it.each(locales)('%s has the strings the services reuse', (file) => {
+    const locale = readLocale(file);
+
+    for (const [section, key] of reusedStrings) {
+      const text = locale[section]?.[key];
+      expect({ section, key, type: typeof text }).toEqual({
+        section,
+        key,
+        type: 'string',
+      });
+      expect({ section, key, empty: (text as string).trim() === '' }).toEqual({
+        section,
+        key,
+        empty: false,
+      });
+    }
+  });
 });
