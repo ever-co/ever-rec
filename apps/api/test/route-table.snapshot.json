@@ -126,7 +126,6 @@
     "POST /api/v1/auth/resend-verification-email",
     "POST /api/v1/auth/send-email-verification",
     "POST /api/v1/auth/send-password-reset-email",
-    "POST /api/v1/auth/set-custom-claims",
     "POST /api/v1/auth/upload-avatar",
     "POST /api/v1/auth/verify-email-with-code",
     "POST /api/v1/camshots/upload/file",

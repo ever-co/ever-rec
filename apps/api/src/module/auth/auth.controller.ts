@@ -271,16 +271,4 @@ export class AuthController {
       this.getSessionIdToken(request),
     );
   }
-
-  @UseGuards(AuthGuard)
-  @Post('set-custom-claims')
-  async setCustomClaims(
-    @User() user: IRequestUser,
-    @Body() body: { claims: any },
-  ): Promise<IDataResponse> {
-    return this.authOrchestratorService.setUserCustomClaims(
-      user?.id,
-      body.claims,
-    );
-  }
 }
