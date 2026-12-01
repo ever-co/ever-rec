@@ -70,47 +70,37 @@ export class VideoChapterService {
 
       const chaptersBlob = [...chaptersBlobData];
       if (chaptersBlob.length > 0) {
-        const thumbnailFileRefs = [];
+        // Upload and sign every thumbnail in parallel. Each result stays with its own chapter: a
+        // thumbnail that fails to upload or sign leaves only that chapter without a thumbnail.
+        const thumbnails = await Promise.all(
+          chaptersBlob.map(async (chapter, index) => {
+            const file = thumbnailFiles[index];
+            if (!file) return { refName: '', thumbnailURL: '' };
 
-        // Create thumbnail.save promises so we can save all in parallel
-        const saveFilePromises = thumbnailFiles.map(async (file, index) => {
-          const fileExtension = fileExtensionMap[file.mimetype];
-          const refName = chaptersBlob[index].id + fileExtension;
+            try {
+              const fileExtension = fileExtensionMap[file.mimetype];
+              const refName = chapter.id + fileExtension;
 
-          const filePath = `${rootDb}/${parentCollection}/videosThumbnails/${videoId}/${refName}`;
-          const fileRef = bucket.file(filePath);
+              const filePath = `${rootDb}/${parentCollection}/videosThumbnails/${videoId}/${refName}`;
+              const fileRef = bucket.file(filePath);
 
-          // Tried with some preuploaded placeholder, didn't seem to work when accessing singedURL after :(
-          // Let the client handle it with refName === '' if needed.
-          if (fileExtension !== '.jpg') {
-            chaptersBlob[index].refName = '';
-            thumbnailFileRefs.push(fileRef);
-            return;
-          }
+              // Tried with some preuploaded placeholder, didn't seem to work when accessing singedURL after :(
+              // Let the client handle it with refName === '' if needed.
+              const isJpg = fileExtension === '.jpg';
+              if (isJpg) await fileRef.save(file.buffer);
 
-          chaptersBlob[index].refName = refName;
-          thumbnailFileRefs.push(fileRef);
-
-          return fileRef.save(file.buffer);
-        });
-
-        // Upload all files in parallel
-        await promiseAllSettled(saveFilePromises);
-
-        // Get Signed URLs from uploaded files
-        const signedURLPromises = thumbnailFileRefs.map((ref) =>
-          ref.getSignedUrl(this.config),
-        );
-        const signedURLs = await promiseAllSettled(signedURLPromises).then(
-          (values) => values.flat(),
+              const [thumbnailURL] = await fileRef.getSignedUrl(this.config);
+              return { refName: isJpg ? refName : '', thumbnailURL };
+            } catch (error) {
+              console.log(error);
+              return { refName: '', thumbnailURL: '' };
+            }
+          }),
         );
 
         // Update chapters thumbnailURL and create a new Map for the database
         chaptersBlob.forEach((chapter, index) => {
-          const thumbnailURL = signedURLs[index];
-          const newChapter = { ...chapter, thumbnailURL };
-
-          mappedChapters[chapter.id] = newChapter;
+          mappedChapters[chapter.id] = { ...chapter, ...thumbnails[index] };
         });
       }
 

@@ -15,7 +15,10 @@ const signed = (path: string) =>
 const mockDb: {
   data: Record<string, any>;
   updates: Record<string, any>;
-} = { data: {}, updates: {} };
+  // File names (the last path segment) whose upload, or whose signing, fails.
+  failSave: string[];
+  failSign: string[];
+} = { data: {}, updates: {}, failSave: [], failSign: [] };
 
 jest.mock('firebase-admin', () => {
   const read = (path: string) => {
@@ -42,11 +45,20 @@ jest.mock('firebase-admin', () => {
       bucket: () => ({
         name: mockBucketName,
         file: (path: string) => ({
-          save: async () => undefined,
+          save: async () => {
+            if (mockDb.failSave.includes(path.split('/').pop() as string)) {
+              throw new Error('upload failed');
+            }
+          },
           delete: async () => undefined,
-          getSignedUrl: async () => [
-            `https://storage.googleapis.com/${mockBucketName}/${path}?Signature=new`,
-          ],
+          getSignedUrl: async () => {
+            if (mockDb.failSign.includes(path.split('/').pop() as string)) {
+              throw new Error('signing failed');
+            }
+            return [
+              `https://storage.googleapis.com/${mockBucketName}/${path}?Signature=new`,
+            ];
+          },
         }),
         getFiles: async () => [[]],
       }),
@@ -108,6 +120,8 @@ describe('VideoChapterService chapter thumbnail URLs', () => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
     service = new VideoChapterService();
     mockDb.updates = {};
+    mockDb.failSave = [];
+    mockDb.failSign = [];
     mockDb.data = {
       users: {
         'uid-owner': {
@@ -200,6 +214,57 @@ describe('VideoChapterService chapter thumbnail URLs', () => {
       const url = `https://storage.googleapis.com/${mockBucketName}/users/uid-owner/videosThumbnails/vid1/fresh.jpg?Signature=new`;
       expect(stored().fresh).toStrictEqual(chapter('fresh', url));
       expect(result.data).toStrictEqual([chapter('fresh', url)]);
+    });
+  });
+
+  describe('saveChapters, for chapters with new thumbnails', () => {
+    const jpeg = { mimetype: 'image/jpeg', buffer: Buffer.alloc(4) } as any;
+    const urlOf = (id: string) =>
+      `https://storage.googleapis.com/${mockBucketName}/users/uid-owner/videosThumbnails/vid1/${id}.jpg?Signature=new`;
+    const blobs = ['a', 'b', 'c'].map((id) =>
+      chapter(id, `blob:https://app.rec.so/${id}`, ''),
+    );
+    const saveBlobs = (files: any[]) =>
+      service.saveChapters('uid-owner', 'vid1', blobs, blobs, files);
+    const stored = () => mockDb.updates['users/uid-owner/videos/vid1'].chapters;
+
+    it('gives each chapter its own thumbnail', async () => {
+      await saveBlobs([jpeg, jpeg, jpeg]);
+
+      expect(stored().a).toStrictEqual(chapter('a', urlOf('a')));
+      expect(stored().b).toStrictEqual(chapter('b', urlOf('b')));
+      expect(stored().c).toStrictEqual(chapter('c', urlOf('c')));
+    });
+
+    it.each([
+      ['uploading', 'failSave'],
+      ['signing', 'failSign'],
+    ] as const)(
+      'leaves only the chapter whose thumbnail failed %s without one',
+      async (_step, failure) => {
+        mockDb[failure] = ['a.jpg'];
+
+        const result = await saveBlobs([jpeg, jpeg, jpeg]);
+
+        expect(result.data).toHaveLength(3);
+        expect(stored().a).toStrictEqual(chapter('a', '', ''));
+        expect(stored().b).toStrictEqual(chapter('b', urlOf('b')));
+        expect(stored().c).toStrictEqual(chapter('c', urlOf('c')));
+      },
+    );
+
+    it('leaves a chapter with no uploaded file without a thumbnail', async () => {
+      await saveBlobs([jpeg, jpeg]);
+
+      expect(stored().b).toStrictEqual(chapter('b', urlOf('b')));
+      expect(stored().c).toStrictEqual(chapter('c', '', ''));
+    });
+
+    it('ignores uploaded files that no chapter names', async () => {
+      const result = await saveBlobs([jpeg, jpeg, jpeg, jpeg]);
+
+      expect(result.data).toHaveLength(3);
+      expect(stored().c).toStrictEqual(chapter('c', urlOf('c')));
     });
   });
 
