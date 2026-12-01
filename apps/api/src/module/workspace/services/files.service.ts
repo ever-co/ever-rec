@@ -34,7 +34,6 @@ import {
   IWorkspaceVideo,
 } from '../Interfaces/Files';
 import {
-  promiseAllSettled,
   parseCollectionToArray,
   parseCollectionToIdValueObj,
 } from '../../../services/utils/helpers';
@@ -434,37 +433,35 @@ export class WorkspaceFilesService {
     }
     const bucket = admin.storage().bucket();
 
-    const thumbnailFileRefs = [];
     const chaptersMap = {};
 
-    const copyRefPromises = chapters.map(async (chapter) => {
-      const refName = chapter.refName;
-      const filePath = `users/${uid}/videosThumbnails/${itemId}/${refName}`;
-      const copyPath = `workspaces/${workspaceId}/videosThumbnails/${newId}/${refName}`;
+    // Each chapter copies its thumbnail and signs the copy in its own promise, so the link is
+    // paired with its chapter there and not by position afterwards: a failed copy or signing
+    // blanks that chapter's thumbnail only and never moves a link to another chapter.
+    const newChapters = await Promise.all(
+      chapters.map(async (chapter) => {
+        let thumbnailURL: string | undefined;
+        try {
+          const refName = chapter.refName;
+          const filePath = `users/${uid}/videosThumbnails/${itemId}/${refName}`;
+          const copyPath = `workspaces/${workspaceId}/videosThumbnails/${newId}/${refName}`;
 
-      const newFileRef = bucket.file(copyPath);
-      thumbnailFileRefs.push(newFileRef);
+          await bucket.file(filePath).copy(copyPath);
+          thumbnailURL = (
+            await bucket.file(copyPath).getSignedUrl(this.config)
+          )[0];
+        } catch (e) {
+          console.log(e);
+          thumbnailURL = undefined;
+        }
 
-      const copyPromise = bucket.file(filePath).copy(copyPath);
-      return copyPromise;
-    });
-
-    await promiseAllSettled(copyRefPromises);
-
-    // Get Signed URLs from copied files
-    const signedURLPromises = thumbnailFileRefs.map((ref) =>
-      ref.getSignedUrl(this.config),
+        return { ...chapter, thumbnailURL };
+      }),
     );
-    const signedURLs = await promiseAllSettled(signedURLPromises).then(
-      (values) => values.flat(),
-    );
 
-    // Update chapters thumbnailURL and create a new Map for the database
-    chapters.forEach((chapter, index) => {
-      const thumbnailURL = signedURLs[index];
-      const newChapter = { ...chapter, thumbnailURL };
-
-      chaptersMap[chapter.id] = newChapter;
+    // Create a new Map for the database
+    newChapters.forEach((newChapter) => {
+      chaptersMap[newChapter.id] = newChapter;
     });
 
     return chaptersMap;
