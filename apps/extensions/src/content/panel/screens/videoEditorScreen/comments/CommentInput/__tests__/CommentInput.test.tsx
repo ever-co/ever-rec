@@ -146,13 +146,34 @@ describe('CommentInput', () => {
   it('saves with Save after Enter in an empty field', async () => {
     const { input, save } = mount();
     await typeInto(input, '');
+    // Save is disabled for an empty field, and so is Enter.
     await pressEnter(input);
+
+    expect(handleSave).not.toHaveBeenCalled();
 
     await typeInto(input, 'new text');
     await click(save);
 
-    expect(handleSave).toHaveBeenCalledTimes(2);
-    expect(handleSave).toHaveBeenLastCalledWith(comment, 'new text');
+    expect(handleSave).toHaveBeenCalledTimes(1);
+    expect(handleSave).toHaveBeenCalledWith(comment, 'new text');
+  });
+
+  // The API marks every saved comment edited, so saving the unchanged text showed the edited
+  // label on a comment nobody changed. Save was disabled for it; Enter was not.
+  it('does not save on Enter when the text is unchanged', async () => {
+    const { input, save } = mount();
+
+    await pressEnter(input);
+
+    expect(handleSave).not.toHaveBeenCalled();
+
+    // Typed back to the saved text: still no change, for Enter as for Save.
+    await typeInto(input, 'edited');
+    await typeInto(input, 'old');
+    await pressEnter(input);
+
+    expect(handleSave).not.toHaveBeenCalled();
+    expect(save.disabled).toBe(true);
   });
 
   it('sends one request when Enter is pressed again while a save is in flight', async () => {

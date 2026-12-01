@@ -339,6 +339,23 @@ describe('editing a comment', () => {
     expect(mockUpdateComment).toHaveBeenCalledTimes(1);
   });
 
+  // The API marks every saved comment edited, even when the text did not change.
+  it('closes the editor without a request when the text is unchanged', async () => {
+    mockUpdateComment.mockResolvedValue({
+      status: 'success',
+      message: 'Success!',
+      error: null,
+      data: { ...OWN_COMMENT, isEdited: true },
+    });
+    await openEditor();
+    await save(OWN_COMMENT.content);
+
+    expect(mockUpdateComment).not.toHaveBeenCalled();
+    expect(element().isEditing).toBe(false);
+    expect(element().comment.isEdited).toBe(false);
+    expect(mockErrorMessage).not.toHaveBeenCalled();
+  });
+
   it('sends the edit again when saved after a refusal, and updates the comment on success', async () => {
     mockUpdateComment.mockResolvedValueOnce(REFUSED).mockResolvedValueOnce({
       status: 'success',
