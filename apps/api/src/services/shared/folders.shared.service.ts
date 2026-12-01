@@ -148,10 +148,15 @@ export class FoldersSharedService {
           rawFolderData.id,
         );
 
+        // The items of the deleted folders go to the Trash, with the fields the trash route
+        // writes. Only those two fields of those items are written: the other items stay as
+        // they are.
+        const fileUpdates: Record<string, boolean> = {};
         if (filesVal) {
-          idsToDelete.forEach((x) => {
-            if (filesVal[x]) {
-              delete filesVal[x];
+          Object.entries(filesVal).forEach(([itemId, file]) => {
+            if (file?.parentId && idsToDelete.includes(file.parentId)) {
+              fileUpdates[`${itemId}/parentId`] = false;
+              fileUpdates[`${itemId}/trash`] = true;
             }
           });
         }
@@ -188,7 +193,7 @@ export class FoldersSharedService {
         if (folders && filesVal) {
           await Promise.all([
             foldersRef.set(foldersObj),
-            filesRef.set(filesVal),
+            Object.keys(fileUpdates).length > 0 && filesRef.update(fileUpdates),
           ]);
         }
       }
