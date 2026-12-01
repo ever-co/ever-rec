@@ -339,7 +339,9 @@ describe('editing a comment', () => {
     expect(mockUpdateComment).toHaveBeenCalledTimes(1);
   });
 
-  // The API marks every saved comment edited, even when the text did not change.
+  // The unchanged text is not an edit, so no request is sent and the comment keeps its edited
+  // flag (the API ignores an unchanged edit too). The mock answers with isEdited: true only so
+  // that a request sent by mistake would show as an edited comment and fail this test.
   it('closes the editor without a request when the text is unchanged', async () => {
     mockUpdateComment.mockResolvedValue({
       status: 'success',

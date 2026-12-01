@@ -21,8 +21,9 @@ const CommentInput: FC<ICommentInputProps> = ({
   const saving = useRef(false);
   const initialValue = useRef(comment.content);
   const [inputValue, setInputValue] = useState(comment.content);
-  // The one rule for Save and Enter: the API marks every saved comment edited, so saving the
-  // unchanged text would label a comment nobody changed, and an empty edit is not a comment.
+  // The one rule for Save and Enter: the unchanged text and an empty text send no request. The
+  // unchanged text is not an edit (the API ignores it too, so the comment keeps its edited flag),
+  // and an empty edit is not a comment.
   const canSave = inputValue !== '' && inputValue !== initialValue.current;
 
   useEffect(() => {
