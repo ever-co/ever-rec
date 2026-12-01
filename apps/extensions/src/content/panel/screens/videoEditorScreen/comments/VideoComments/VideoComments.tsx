@@ -1,4 +1,11 @@
-import { useState, useCallback, useEffect, FC, useRef } from 'react';
+import {
+  useState,
+  useCallback,
+  useEffect,
+  FC,
+  useRef,
+  KeyboardEvent,
+} from 'react';
 import * as styles from './VideoComments.module.scss';
 import CommentElement, { IComment } from '../CommentElement/CommentElement';
 import {
@@ -65,7 +72,9 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
   }, [showNotification]);
 
   const addCommentHandler = async () => {
-    if (!itemId || !userComment) return;
+    // A comment of only spaces is not a comment: the API refuses it, so do not send it.
+    const content = userComment.trim();
+    if (!itemId || !content) return;
     if (!userId) {
       showNotification && infoMessage(t('toasts.loginToComment'));
       setShowNotification(false);
@@ -75,27 +84,43 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
     setUserComment('');
     setAddCommentDisabled(true);
 
-    const response = await addComment(
-      itemType,
-      itemOwnerId,
-      itemId,
-      userComment,
-      false,
-    );
+    // Give the draft back (unless a new one was started meanwhile) so a refused or failed post
+    // does not cost the user what they typed. The user is logged in here, so the reason is not
+    // a missing login.
+    const restoreDraft = () => setUserComment((current) => current || content);
 
-    if (!response.data) {
+    try {
+      const response = await addComment(
+        itemType,
+        itemOwnerId,
+        itemId,
+        content,
+        false,
+      );
+
+      if (!response?.data) {
+        restoreDraft();
+        return errorMessage(response?.message || t('toasts.thereProblem'));
+      }
+
+      // Functional update: the list may have changed while the request was in flight.
+      setComments((prev) => [response.data, ...(prev || [])]);
+    } catch {
+      // A network error or an HTTP rejection. No automatic retry: the server may have stored it.
+      restoreDraft();
+      errorMessage(t('toasts.thereProblem'));
+    } finally {
       setAddCommentDisabled(false);
-      return errorMessage(t('toasts.loginToComment'));
     }
+  };
 
-    if (comments && comments.length) {
-      const newComments = [response.data, ...comments];
-      setComments(newComments);
-    } else {
-      setComments([response.data]);
-    }
-
-    setAddCommentDisabled(false);
+  // Enter posts only from the comment box itself, so Enter in another field on the screen (such
+  // as the edit box of a posted comment) does not post this draft. The Enter that ends an input
+  // method composition picks the text; it does not post.
+  const commentKeyDownHandler = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+    if (addCommentDisabled) return;
+    addCommentHandler();
   };
 
   const commentEditHandler = (commentId: string, commentContent: string) => {
@@ -162,17 +187,6 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
   };
 
   const commentsLength = comments ? comments.length : 0;
-  useEffect(() => {
-    const handleKeyPress = (event: KeyboardEvent) => {
-      if (event.key === 'Enter' && !addCommentDisabled) {
-        addCommentHandler();
-      }
-    };
-    document.addEventListener('keydown', handleKeyPress);
-    return () => {
-      document.removeEventListener('keydown', handleKeyPress);
-    };
-  });
   return (
     <div className={styles.comments}>
       <h3>
@@ -185,6 +199,7 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
           value={userComment}
           placeholder={t('page.video.commentsSection.placeholder')}
           onChange={(e) => setUserComment(e.target.value)}
+          onKeyDown={commentKeyDownHandler}
         />
 
         <AppButton2 onClick={addCommentHandler} disabled={addCommentDisabled}>
