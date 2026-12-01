@@ -502,7 +502,7 @@ describe('editing a comment', () => {
   });
 
   // The unchanged text is not an edit, so no request is sent for it. The API ignores an unchanged
-  // edit too and keeps the edited flag; the client check saves the request. Save was disabled for
+  // edit too and keeps the edited flag; the client check skips the request. Save was disabled for
   // the unchanged text; Enter was not. The mock answers the later save of the changed text.
   it('does not save on Enter when the text is unchanged, and saves the edited text', async () => {
     mockUpdateComment.mockResolvedValue({

@@ -121,7 +121,7 @@ const VideoCommentsBox: FC<Omit<IProps, 'isWorkspace'>> = ({
   const handleSave = async (comment: IComment, newCommentValue: string) => {
     if (!newCommentValue) return;
     // The unchanged text is not an edit, so no request is sent. The API ignores an unchanged edit
-    // too, so the comment keeps its edited flag either way: this check only saves the request.
+    // too, so the comment keeps its edited flag either way: this check only skips the request.
     if (newCommentValue === comment.content) {
       commentEditCancel(comment.id);
       return;
