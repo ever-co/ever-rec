@@ -10,14 +10,18 @@ export const waiter = (miliseconds?: number) => {
   });
 };
 
+// The extension comes back in lower case, as every caller compares it with a lower-case list
+// (IMG_0001.JPG, clip.MOV). The name keeps its dots: it is sent as the title of the item.
 export const splitFilename = (
   filename: string,
 ): { name: string; ext: string } => {
-  const fileArr = filename.split('.');
-  const ext = fileArr.pop();
+  const dot = filename.lastIndexOf('.');
+  if (dot === -1) {
+    return { name: filename, ext: '' };
+  }
   return {
-    name: fileArr.join(),
-    ext: ext || '',
+    name: filename.slice(0, dot),
+    ext: filename.slice(dot + 1).toLowerCase(),
   };
 };
 
