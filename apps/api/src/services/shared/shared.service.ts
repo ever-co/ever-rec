@@ -406,13 +406,22 @@ export class SharedService {
         return sendError('Comment does not exist.');
       }
 
-      if (commentSnapshot.val()?.uid !== userId) {
+      const storedComment = commentSnapshot.val();
+
+      if (storedComment?.uid !== userId) {
         return sendError('You can only change your own comments.');
       }
 
-      const newComment = { ...commentSnapshot.val(), content, isEdited: true };
+      // The same text again is not an edit: nothing is written and the comment keeps its
+      // `isEdited` as it is, so viewers do not see "(edited)" on a comment that did not change.
+      const unchanged = content === storedComment.content;
+      const newComment = unchanged
+        ? storedComment
+        : { ...storedComment, content, isEdited: true };
 
-      await commentRef.set(newComment);
+      if (!unchanged) {
+        await commentRef.set(newComment);
+      }
 
       // The stored uid of the author is not sent back: the client keeps the comment it already
       // has (author, `isOwn`) and takes the new content from this.

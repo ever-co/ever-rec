@@ -348,6 +348,23 @@ describe.each(KINDS)('comments of a $type', (kind) => {
       });
     });
 
+    it('does not mark the comment edited when the author sends its current text', async () => {
+      const before = snapshot();
+      const res = await edit('uid-author', kind.sharedItem, 'byAuthor', {
+        comment: 'text of byAuthor',
+        isPublic: true,
+      }).expect(200);
+      expect(res.body.status).toBe('success');
+      expect(res.body.data).toMatchObject({
+        id: 'byAuthor',
+        content: 'text of byAuthor',
+        isEdited: false,
+      });
+      expect(res.body.data.uid).toBeUndefined();
+      expect(snapshot()).toBe(before);
+      expect(commentsOf(kind.sharedItem).byAuthor.isEdited).toBe(false);
+    });
+
     it('lets the owner edit their own comment on their unshared item', async () => {
       await edit('uid-owner', kind.privateItem, 'byOwner', {
         comment: 'note to self',

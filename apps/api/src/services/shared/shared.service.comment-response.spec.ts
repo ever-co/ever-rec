@@ -5,9 +5,14 @@
  */
 import { SharedService } from './shared.service';
 
-const mockDb: { data: Record<string, any>; reads: string[] } = {
+const mockDb: {
+  data: Record<string, any>;
+  reads: string[];
+  writes: string[];
+} = {
   data: {},
   reads: [],
+  writes: [],
 };
 jest.mock('firebase-admin', () => {
   const snapshot = (value: any) => ({
@@ -39,7 +44,9 @@ jest.mock('firebase-admin', () => {
             },
           }),
         }),
-        set: async () => undefined,
+        set: async () => {
+          mockDb.writes.push(path.replace(/^\//, ''));
+        },
       }),
     }),
   };
@@ -54,6 +61,7 @@ describe('comment responses', () => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
     service = new SharedService({ emit: jest.fn() } as any);
     mockDb.reads = [];
+    mockDb.writes = [];
     mockDb.data = {
       users: {
         'uid-owner': {
@@ -267,5 +275,70 @@ describe('comment responses', () => {
       isEdited: true,
     });
     noRawUid(result.data);
+  });
+
+  it('answers an edit with the same text with the stored comment, unmarked and unwritten', async () => {
+    const result: any = await service.updateCommentAPI(
+      'video',
+      'uid-owner',
+      'uid-owner',
+      'vid1',
+      'c1',
+      'from the owner',
+      true,
+    );
+
+    expect(result.status).toBe('success');
+    expect(result.data).toEqual({
+      id: 'c1',
+      content: 'from the owner',
+      timestamp: 3,
+      isEdited: false,
+    });
+    noRawUid(result.data);
+    expect(mockDb.writes).toEqual([]);
+  });
+
+  it('keeps an earlier edit mark when the same text is sent again', async () => {
+    const result: any = await service.updateCommentAPI(
+      'video',
+      'uid-guest',
+      'uid-owner',
+      'vid1',
+      'c2',
+      'from a guest',
+      true,
+    );
+
+    expect(result.status).toBe('success');
+    expect(result.data).toMatchObject({
+      id: 'c2',
+      content: 'from a guest',
+      isEdited: true,
+      updatedTimestamp: 5,
+    });
+    noRawUid(result.data);
+    expect(mockDb.writes).toEqual([]);
+  });
+
+  it('marks a changed text as edited and writes it', async () => {
+    const result: any = await service.updateCommentAPI(
+      'video',
+      'uid-owner',
+      'uid-owner',
+      'vid1',
+      'c1',
+      'from the owner, changed',
+      true,
+    );
+
+    expect(result.status).toBe('success');
+    expect(result.data).toMatchObject({
+      id: 'c1',
+      content: 'from the owner, changed',
+      isEdited: true,
+    });
+    noRawUid(result.data);
+    expect(mockDb.writes).toEqual(['users/uid-owner/videos/vid1/comments/c1']);
   });
 });
