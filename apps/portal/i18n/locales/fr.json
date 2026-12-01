@@ -30,7 +30,13 @@
       "noSourceURL": "Cette image n'a pas d'URL source.",
       "problemDeletingVideo": "Un problème est survenu lors de la tentative de suppression de votre vidéo.",
       "imageDeleted": "L'image a été supprimée avec succès !",
-      "problemDeletingImage": "Un problème est survenu lors de la tentative de suppression de votre image."
+      "problemDeletingImage": "Un problème est survenu lors de la tentative de suppression de votre image.",
+      "insufficientPermissions": "Autorisations insuffisantes.",
+      "fileLoaded": "Fichier téléchargé avec succès.",
+      "fileLoadedNamed": "Fichier {{name}} téléchargé avec succès.",
+      "imageSaved": "Image enregistrée.",
+      "imageSaveError": "Impossible d'enregistrer l'image.",
+      "videoUploadFailed": "Impossible de télécharger la vidéo."
     },
     "noComments": "Aucun commentaire",
     "noItemData": "Aucune donnée d'élément",

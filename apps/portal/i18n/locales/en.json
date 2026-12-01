@@ -30,7 +30,13 @@
       "noSourceURL": "This image doesn't have a source URL.",
       "problemDeletingVideo": "There was a problem trying to delete your video.",
       "imageDeleted": "The image has been deleted successfully!",
-      "problemDeletingImage": "There was a problem trying to delete your image."
+      "problemDeletingImage": "There was a problem trying to delete your image.",
+      "insufficientPermissions": "Insufficient permissions.",
+      "fileLoaded": "File uploaded successfully.",
+      "fileLoadedNamed": "File {{name}} uploaded successfully.",
+      "imageSaved": "Image saved.",
+      "imageSaveError": "Could not save the image.",
+      "videoUploadFailed": "Could not upload the video."
     },
     "noComments": "No comments",
     "noItemData": "No item data",

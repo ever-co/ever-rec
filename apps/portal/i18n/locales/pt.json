@@ -30,7 +30,13 @@
       "noSourceURL": "Esta imagem não possui uma URL de origem.",
       "problemDeletingVideo": "Ocorreu um problema ao tentar excluir seu vídeo.",
       "imageDeleted": "A imagem foi excluída com sucesso!",
-      "problemDeletingImage": "Ocorreu um problema ao tentar excluir sua imagem."
+      "problemDeletingImage": "Ocorreu um problema ao tentar excluir sua imagem.",
+      "insufficientPermissions": "Permissões insuficientes.",
+      "fileLoaded": "Arquivo carregado com sucesso.",
+      "fileLoadedNamed": "Arquivo {{name}} carregado com sucesso.",
+      "imageSaved": "Imagem salva.",
+      "imageSaveError": "Não foi possível salvar a imagem.",
+      "videoUploadFailed": "Não foi possível carregar o vídeo."
     },
     "noComments": "Nenhum comentário",
     "noItemData": "Nenhum dado do item",

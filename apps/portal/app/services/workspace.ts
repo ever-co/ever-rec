@@ -1,3 +1,4 @@
+import i18n from 'i18next';
 import { splitFilename } from '../utilities/common';
 import { v4 as uuidv4 } from 'uuid';
 import { errorMessage, successMessage } from './helpers/toastMessages';
@@ -78,11 +79,11 @@ export const uploadWorkspaceVideoFile = async (
     );
 
     const data = iDataResponseParser<typeof res.data>(res);
-    data && successMessage('File loaded successfully');
+    data && successMessage(i18n.t('hooks.toasts.fileLoaded'));
 
     return data;
   } else {
-    errorMessage('This file type is not supported.');
+    errorMessage(i18n.t('extras.fileTypeNotSupported'));
     return null;
   }
 };
@@ -104,11 +105,11 @@ export const uploadWorkspaceImageFile = async (
     );
 
     const data = iDataResponseParser<typeof res.data>(res);
-    data && successMessage('File loaded successfully');
+    data && successMessage(i18n.t('hooks.toasts.fileLoaded'));
 
     return data;
   } else {
-    errorMessage('This file type is not supported.');
+    errorMessage(i18n.t('extras.fileTypeNotSupported'));
     return null;
   }
 };

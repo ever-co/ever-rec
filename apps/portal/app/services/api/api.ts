@@ -1,4 +1,5 @@
 import axios, { AxiosResponse } from 'axios';
+import i18n from 'i18next';
 import { signOut } from '../auth';
 import { getCookies } from '../helpers/getCookies';
 import { panelRoutes, preRoutes } from 'components/_routes';
@@ -37,7 +38,7 @@ api.interceptors.response.use(
     }
 
     if (statusCode === 403) {
-      errorMessage('Insufficient permissions!');
+      errorMessage(i18n.t('hooks.toasts.insufficientPermissions'));
     }
 
     return Promise.reject(error);

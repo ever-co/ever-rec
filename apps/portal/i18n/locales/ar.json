@@ -30,7 +30,13 @@
       "noSourceURL": "هذه الصورة ليس لها رابط مصدر.",
       "problemDeletingVideo": "حدثت مشكلة أثناء محاولة حذف الفيديو الخاص بك.",
       "imageDeleted": "تم حذف الصورة بنجاح!",
-      "problemDeletingImage": "حدثت مشكلة أثناء محاولة حذف صورتك."
+      "problemDeletingImage": "حدثت مشكلة أثناء محاولة حذف صورتك.",
+      "insufficientPermissions": "صلاحيات غير كافية.",
+      "fileLoaded": "تم رفع الملف بنجاح.",
+      "fileLoadedNamed": "تم رفع الملف {{name}} بنجاح.",
+      "imageSaved": "تم حفظ الصورة.",
+      "imageSaveError": "تعذّر حفظ الصورة.",
+      "videoUploadFailed": "تعذّر رفع الفيديو."
     },
     "noComments": "لا توجد تعليقات",
     "noItemData": "لا توجد بيانات للعنصر",

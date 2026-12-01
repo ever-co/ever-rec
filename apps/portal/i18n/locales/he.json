@@ -30,7 +30,13 @@
       "noSourceURL": "לתמונה זו אין כתובת מקור.",
       "problemDeletingVideo": "אירעה בעיה בעת ניסיון מחיקת הסרטון שלך.",
       "imageDeleted": "התמונה נמחקה בהצלחה!",
-      "problemDeletingImage": "אירעה בעיה בעת ניסיון מחיקת התמונה שלך."
+      "problemDeletingImage": "אירעה בעיה בעת ניסיון מחיקת התמונה שלך.",
+      "insufficientPermissions": "אין הרשאות מספיקות.",
+      "fileLoaded": "הקובץ הועלה בהצלחה.",
+      "fileLoadedNamed": "הקובץ {{name}} הועלה בהצלחה.",
+      "imageSaved": "התמונה נשמרה.",
+      "imageSaveError": "לא ניתן היה לשמור את התמונה.",
+      "videoUploadFailed": "לא ניתן היה להעלות את הסרטון."
     },
     "noComments": "אין תגובות",
     "noItemData": "אין נתוני פריט",
