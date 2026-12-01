@@ -11,6 +11,7 @@ import {
   getFilesImageAPI,
   getFoldersImageAPI,
   getImageFavFoldersAPI,
+  updateImageAPI,
   uploadFileImageAPI,
 } from 'app/services/api/image';
 import { uploadVideoAPI } from 'app/services/api/video';
@@ -19,7 +20,10 @@ import {
   successMessage,
   updateMessage,
 } from 'app/services/helpers/toastMessages';
-import { uploadFile } from 'app/services/screenshots';
+import { updateImage, uploadFile } from 'app/services/screenshots';
+import store from 'app/store/panel';
+import PanelAC from 'app/store/panel/actions/PanelAC';
+import IEditorImage from 'app/interfaces/IEditorImage';
 import { uploadVideo, uploadVideoFile } from 'app/services/videos';
 import {
   uploadWorkspaceImageFile,
@@ -151,6 +155,50 @@ describe('service toasts in the reader language', () => {
       2,
       undefined,
       de.hooks.toasts.videoUploadFailed,
+      'error',
+    );
+  });
+
+  it('updateImage reports a save, an emailed image, or a failed save in German', async () => {
+    const image = {
+      dbData: { id: 'img1', refName: 'img1.png' },
+      sharedLink: 'link1',
+    } as unknown as IEditorImage;
+
+    (updateImageAPI as jest.Mock).mockResolvedValueOnce('https://img/1.png');
+    await updateImage(image, new Blob([]));
+
+    store.dispatch(
+      PanelAC.setEmailImage({
+        emailImage: true,
+        emailImageLink: null,
+        itemPublicLink: null,
+      }),
+    );
+    (updateImageAPI as jest.Mock).mockResolvedValueOnce('https://img/1.png');
+    await updateImage(image, new Blob([]));
+
+    (updateImageAPI as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    await updateImage(image, new Blob([]));
+    log.mockRestore();
+
+    expect(updateMessage).toHaveBeenNthCalledWith(
+      1,
+      undefined,
+      de.hooks.toasts.imageSaved,
+      'success',
+    );
+    expect(updateMessage).toHaveBeenNthCalledWith(
+      2,
+      undefined,
+      de.toasts.emailSent,
+      'success',
+    );
+    expect(updateMessage).toHaveBeenNthCalledWith(
+      3,
+      undefined,
+      de.hooks.toasts.imageSaveError,
       'error',
     );
   });
