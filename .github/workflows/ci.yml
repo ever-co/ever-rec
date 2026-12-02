@@ -146,15 +146,28 @@ jobs:
       - name: Type check (no new errors over the budget)
         run: |
           budget=$(node -p "require('./apps/extensions/tsc-error-budget.json').max")
+          log=$(mktemp)
           set +e
-          pnpm --filter ever-rec-extension exec tsc --noEmit -p tsconfig.json > "$RUNNER_TEMP/tsc.log" 2>&1
+          pnpm --filter ever-rec-extension exec tsc --noEmit -p tsconfig.json > "$log" 2>&1
+          code=$?
           set -e
-          count=$(grep -c "error TS" "$RUNNER_TEMP/tsc.log" || true)
-          echo "apps/extensions type errors: $count (budget $budget)"
+          # tsc diagnostics look like `path(line,col): error TS1234: message`.
+          count=$(grep -cE '\): error TS[0-9]+: ' "$log" || true)
+          echo "apps/extensions type errors: $count (budget $budget, tsc exit $code)"
+          # tsc exits 0 when clean and 1 or 2 when it reported diagnostics. A failure with no diagnostic
+          # (a crash, out of memory, a missing dependency) must not read as zero errors.
+          if [ "$code" -ne 0 ] && [ "$count" -eq 0 ]; then
+            cat "$log"
+            echo "::error::tsc failed without reporting a type error (exit $code): the type check did not run"
+            exit 1
+          fi
           if [ "$count" -gt "$budget" ]; then
-            cat "$RUNNER_TEMP/tsc.log"
+            cat "$log"
             echo "::error::apps/extensions has $count type errors, over the budget of $budget: fix the new one"
             exit 1
+          fi
+          if [ "$count" -lt "$budget" ]; then
+            echo "::warning::apps/extensions has $count type errors, under the budget of $budget: lower max in apps/extensions/tsc-error-budget.json"
           fi
 
   egress:
