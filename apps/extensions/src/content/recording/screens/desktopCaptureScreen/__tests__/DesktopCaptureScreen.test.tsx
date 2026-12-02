@@ -4,7 +4,14 @@
  * the tab muted and the microphone indicator stays on. Muting the microphone must go through the
  * microphone gain, not through the mixed track, so the tab audio stays in the recording.
  */
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
 import { fireEvent, screen } from '@testing-library/dom';
 import { act } from 'react-dom/test-utils';
 import ReactDOM from 'react-dom';
@@ -12,7 +19,8 @@ import { render } from '@/test/render';
 
 const mockGetStorageItems = jest.fn<(keys: string[]) => Promise<any>>();
 const mockCreateTabMediaStream = jest.fn<(...args: any[]) => Promise<any>>();
-const mockCreateDesktopMediaStream = jest.fn<(...args: any[]) => Promise<any>>();
+const mockCreateDesktopMediaStream =
+  jest.fn<(...args: any[]) => Promise<any>>();
 const mockStopRecording = jest.fn();
 const mockMuteAudio = jest.fn();
 const mockUnMuteAudio = jest.fn();
@@ -30,7 +38,10 @@ jest.mock('@/app/utilities/browser', () => ({
       update: async () => undefined,
     },
     runtime: {
-      onMessage: { addListener: () => undefined, removeListener: () => undefined },
+      onMessage: {
+        addListener: () => undefined,
+        removeListener: () => undefined,
+      },
     },
   },
 }));
@@ -96,7 +107,8 @@ jest.mock(
   () => ({
     __esModule: true,
     default: (props: any) => {
-      const { createElement } = jest.requireActual<typeof import('react')>('react');
+      const { createElement } =
+        jest.requireActual<typeof import('react')>('react');
       const button = (label: string, onClick: () => void) =>
         createElement('button', { key: label, onClick }, label);
       return createElement(
@@ -168,7 +180,12 @@ describe('DesktopCaptureScreen tab recording', () => {
     expect(tabMedia.dispose).not.toHaveBeenCalled();
 
     await act(async () => {
-      await mockRecorderOptions.onStop('blob:url', new Blob(), ['blob:chunk'], 1500);
+      await mockRecorderOptions.onStop(
+        'blob:url',
+        new Blob(),
+        ['blob:chunk'],
+        1500,
+      );
     });
 
     expect(tabMedia.dispose).toHaveBeenCalledTimes(1);
@@ -216,7 +233,12 @@ describe('DesktopCaptureScreen tab recording', () => {
     const container = await renderScreen();
 
     await act(async () => {
-      await mockRecorderOptions.onStop('blob:url', new Blob(), ['blob:chunk'], 1500);
+      await mockRecorderOptions.onStop(
+        'blob:url',
+        new Blob(),
+        ['blob:chunk'],
+        1500,
+      );
     });
     fireEvent.click(screen.getByText('cancel'));
     await flush();
@@ -247,11 +269,29 @@ describe('DesktopCaptureScreen tab recording', () => {
     await renderScreen();
     tabMedia.setMicMuted.mockClear();
 
-    expect(mockRecorderOptions.customMute).toEqual(expect.any(Function));
-    mockRecorderOptions.customMute(true);
+    expect(mockRecorderOptions.customMute(true)).toBe(true);
     expect(tabMedia.setMicMuted).toHaveBeenLastCalledWith(true);
-    mockRecorderOptions.customMute(false);
+    expect(mockRecorderOptions.customMute(false)).toBe(true);
     expect(tabMedia.setMicMuted).toHaveBeenLastCalledWith(false);
+  });
+
+  it('lets the hook mute the tracks again once the tab media is released', async () => {
+    const tabMedia = makeTabMedia();
+    mockCreateTabMediaStream.mockResolvedValue(tabMedia);
+    await renderScreen();
+
+    await act(async () => {
+      await mockRecorderOptions.onStop(
+        'blob:url',
+        new Blob(),
+        ['blob:chunk'],
+        1500,
+      );
+    });
+    tabMedia.setMicMuted.mockClear();
+
+    expect(mockRecorderOptions.customMute(true)).toBe(false);
+    expect(tabMedia.setMicMuted).not.toHaveBeenCalled();
   });
 
   it('starts muted when the microphone was muted before recording', async () => {
@@ -266,11 +306,27 @@ describe('DesktopCaptureScreen tab recording', () => {
 
 describe('DesktopCaptureScreen screen recording', () => {
   it('keeps muting the audio tracks of the stream', async () => {
-    mockGetStorageItems.mockResolvedValue(settings({ videoType: 'fullScreen' }));
+    mockGetStorageItems.mockResolvedValue(
+      settings({ videoType: 'fullScreen' }),
+    );
     mockCreateDesktopMediaStream.mockResolvedValue({ name: 'screen' });
     await renderScreen();
 
     expect(mockCreateTabMediaStream).not.toHaveBeenCalled();
-    expect(mockRecorderOptions.customMute).toBeNull();
+    // No tab stream: the hook keeps disabling the audio tracks.
+    expect(mockRecorderOptions.customMute(true)).toBe(false);
+  });
+
+  it('keeps muting the audio tracks of a recording started from the editor', async () => {
+    // The editor stores videoType 'tabScreen' but records through createDesktopMediaStream.
+    mockGetStorageItems.mockResolvedValue(
+      settings({ videoType: 'tabScreen', fromEditor: true }),
+    );
+    mockCreateDesktopMediaStream.mockResolvedValue({ name: 'editor' });
+    await renderScreen();
+
+    expect(mockCreateTabMediaStream).not.toHaveBeenCalled();
+    expect(mockCreateDesktopMediaStream).toHaveBeenCalled();
+    expect(mockRecorderOptions.customMute(true)).toBe(false);
   });
 });

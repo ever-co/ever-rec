@@ -52,8 +52,12 @@ const DesktopCaptureScreen: React.FC = () => {
   }
 
   // Mic mute of a tab recording acts on the mic's gain, so the tab audio keeps recording.
+  // Without a tab stream (screen recording, or a recording started from the editor, which
+  // records through createDesktopMediaStream) it returns false and the hook mutes as before.
   function setTabMicMuted(mute: boolean) {
-    tabMediaRef.current?.setMicMuted(mute);
+    if (!tabMediaRef.current) return false;
+    tabMediaRef.current.setMicMuted(mute);
+    return true;
   }
 
   const {
@@ -74,10 +78,10 @@ const DesktopCaptureScreen: React.FC = () => {
     onStop: onStopScreenshare,
     onDiscard: onRecordingDiscarded,
     customMediaStreamProp: mediaStream,
-    customMute: recordingType === 'tabScreen' ? setTabMicMuted : null,
+    customMute: setTabMicMuted,
   });
 
-  // The window can close without a stop (for example the user closes it).
+  // Also release on unmount. Closing the window releases the capture through the browser.
   useEffect(() => releaseTabMedia, []);
 
   // payload to send message to TabController

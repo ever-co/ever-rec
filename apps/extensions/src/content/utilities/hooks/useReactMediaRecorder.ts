@@ -39,9 +39,10 @@ export type ReactMediaRecorderHookProps = {
   customMediaStreamProp?: MediaStream | null;
   /**
    * Mutes the microphone inside a custom stream that already mixes other audio into one track.
-   * When set, muting calls it instead of disabling the audio tracks, which would silence the mix.
+   * Muting calls it first. It returns true when it muted the microphone itself; otherwise the
+   * hook disables the audio tracks as it does without it.
    */
-  customMute?: ((mute: boolean) => void) | null;
+  customMute?: ((mute: boolean) => boolean) | null;
   stopStreamsOnStop?: boolean;
   askPermissionOnMount?: boolean;
 };
@@ -131,9 +132,7 @@ export function useReactMediaRecorder({
       try {
         if (customMediaStream) {
           mediaStream.current = customMediaStream;
-          if (customMuteRef.current) {
-            customMuteRef.current(microphoneMuted);
-          } else {
+          if (!customMuteRef.current?.(microphoneMuted)) {
             mediaStream.current.getAudioTracks().forEach((audioTrack) => {
               console.log(
                 'audioTrack',
@@ -382,9 +381,8 @@ export function useReactMediaRecorder({
 
   const muteAudio = (mute: boolean) => {
     setIsAudioMuted(mute);
-    if (customMuteRef.current) {
-      customMuteRef.current(mute);
-    } else if (mediaStream.current) {
+    if (customMuteRef.current?.(mute)) return;
+    if (mediaStream.current) {
       mediaStream.current
         .getAudioTracks()
         .forEach((audioTrack) => (audioTrack.enabled = !mute));

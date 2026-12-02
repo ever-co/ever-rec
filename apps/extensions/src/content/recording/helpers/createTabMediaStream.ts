@@ -45,12 +45,10 @@ const createTabMediaStream = async (
     destination.stream.getTracks().forEach((track) => track.stop());
 
     if (audioCtx.state !== 'closed') {
-      try {
-        // close() returns a promise that rejects when the context is already closed.
-        Promise.resolve(audioCtx.close()).catch((error) => console.log(error));
-      } catch (error) {
-        console.log(error);
-      }
+      // close() rejects when the context is already closed. Inside the async function a
+      // synchronous throw becomes a rejection too, so both end in the catch.
+      const closeContext = async () => audioCtx.close();
+      closeContext().catch((error) => console.log(error));
     }
   };
 
