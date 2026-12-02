@@ -46,6 +46,10 @@ const createTabMediaStream = async (
     //Connect system mic stream with tab audio stream in one main stream
     const sysSource = audioCtx.createMediaStreamSource(stream);
     sysSource.connect(destination);
+    // Capturing a tab silences it for the person recording. Playing the tab audio
+    // back out keeps it audible. The microphone is deliberately not played back,
+    // otherwise the speaker would hear their own voice.
+    sysSource.connect(audioCtx.destination);
 
     if (audio && micSource) micSource.connect(destination);
 
