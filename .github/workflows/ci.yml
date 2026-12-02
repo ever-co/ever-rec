@@ -156,6 +156,13 @@ jobs:
           echo "apps/extensions type errors: $count (budget $budget, tsc exit $code)"
           # tsc exits 0 when clean and 1 or 2 when it reported diagnostics. A failure with no diagnostic
           # (a crash, out of memory, a missing dependency) must not read as zero errors.
+          # A compiler-option or project error (TS5xxx, TS6xxx, TS18003 no inputs) stops tsc before the semantic
+          # check, so the few diagnostics it prints must not read as a lower error count.
+          if grep -qE ': error TS(5[0-9]{3}|6[0-9]{3}|18003): |^error TS(5[0-9]{3}|6[0-9]{3}|18003): ' "$log"; then
+            cat "$log"
+            echo "::error::tsc reported a configuration error, so the type check did not run"
+            exit 1
+          fi
           if [ "$code" -ne 0 ] && [ "$count" -eq 0 ]; then
             cat "$log"
             echo "::error::tsc failed without reporting a type error (exit $code): the type check did not run"
