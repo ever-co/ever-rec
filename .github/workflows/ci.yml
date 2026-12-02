@@ -116,6 +116,47 @@ jobs:
       - name: Type check (what next build checks)
         run: pnpm --filter ever-rec-portal exec tsc --noEmit -p tsconfig.json
 
+  extensions-unit:
+    name: Browser extension unit tests, lint and type-check budget
+    runs-on: ${{ vars.RUNNER_LINUX_X64_8 || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install pnpm
+        run: npm install -g --ignore-scripts pnpm@9.9.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      # Nothing in CI ran the extension's suite before: #332, #333 and #334 (recording audio) changed only
+      # apps/extensions and went green without one extension test. One worker: the in-cluster runners are small.
+      - name: Unit tests
+        env:
+          NODE_OPTIONS: --max-old-space-size=3072
+        run: pnpm --filter ever-rec-extension exec jest --maxWorkers=1
+      # ESLint exits non-zero on errors only; the existing warnings stay warnings.
+      - name: Lint (errors only)
+        run: pnpm --filter ever-rec-extension exec eslint src
+      # apps/extensions has type errors that predate this check (tsc-error-budget.json). The step fails only
+      # when a change ADDS one, and prints the errors so the new one is easy to find. Lower the budget in the
+      # same pull request that fixes some.
+      - name: Type check (no new errors over the budget)
+        run: |
+          budget=$(node -p "require('./apps/extensions/tsc-error-budget.json').max")
+          set +e
+          pnpm --filter ever-rec-extension exec tsc --noEmit -p tsconfig.json > "$RUNNER_TEMP/tsc.log" 2>&1
+          set -e
+          count=$(grep -c "error TS" "$RUNNER_TEMP/tsc.log" || true)
+          echo "apps/extensions type errors: $count (budget $budget)"
+          if [ "$count" -gt "$budget" ]; then
+            cat "$RUNNER_TEMP/tsc.log"
+            echo "::error::apps/extensions has $count type errors, over the budget of $budget: fix the new one"
+            exit 1
+          fi
+
   egress:
     name: Egress audit (anonymous usage statistics, Ever Platform connection)
     # Docker with NET_RAW and NET_ADMIN is needed for the capture.
