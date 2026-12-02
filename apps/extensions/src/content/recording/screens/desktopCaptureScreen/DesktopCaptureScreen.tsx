@@ -10,7 +10,9 @@ import {
 import hideController from '@/content/utilities/scripts/hideController';
 import { sendRuntimeMessage } from '@/content/utilities/scripts/sendRuntimeMessage';
 import { useCallback, useEffect, useState } from 'react';
-import createDesktopMediaStream from '../../helpers/createDesktopMediaStream';
+import createDesktopMediaStream, {
+  IDesktopMediaStream,
+} from '../../helpers/createDesktopMediaStream';
 import '@/content/overlay/components/recordingContent/recording-content.scss';
 import VideoPreviewStream from '../../components/VideoPreviewStream/VideoPreviewStream';
 import RecordingActionFooter from '../../components/RecordingActionFooter/RecordingActionFooter';
@@ -43,17 +45,20 @@ const DesktopCaptureScreen: React.FC = () => {
   const [blobUrls, setBlobUrls] = useState<string[]>([]);
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
-  // Audio graph and captured tracks of a tab recording, released when the recording ends.
-  const tabMediaRef = useRef<ITabMediaStream | null>(null);
+  // Audio graph and captured tracks of a tab or screen recording (a recording started from the
+  // editor records through createDesktopMediaStream too), released when the recording ends.
+  const tabMediaRef = useRef<ITabMediaStream | IDesktopMediaStream | null>(
+    null,
+  );
 
   function releaseTabMedia() {
     tabMediaRef.current?.dispose();
     tabMediaRef.current = null;
   }
 
-  // Mic mute of a tab recording acts on the mic's gain, so the tab audio keeps recording.
-  // Without a tab stream (screen recording, or a recording started from the editor, which
-  // records through createDesktopMediaStream) it returns false and the hook mutes as before.
+  // Mic mute acts on the mic's gain, so tab or system audio keeps recording. Without a media
+  // handle (not started yet, or already released) it returns false and the hook mutes the
+  // audio tracks as before.
   function setTabMicMuted(mute: boolean) {
     if (!tabMediaRef.current) return false;
     tabMediaRef.current.setMicMuted(mute);
@@ -204,22 +209,23 @@ const DesktopCaptureScreen: React.FC = () => {
     setRecordingType(videoType);
 
     let mainOutput = null;
-    if (fromEditor) {
-      mainOutput = await createDesktopMediaStream(fromEditor);
-    } else if (videoType === 'fullScreen') {
-      mainOutput = await createDesktopMediaStream(fromEditor, micEnabled);
-    } else if (videoType === 'tabScreen') {
-      try {
-        const tabMedia = await createTabMediaStream(activeTabId, micEnabled);
-        if (tabMedia) {
-          tabMedia.setMicMuted(!!microphoneMuted);
-          tabMediaRef.current = tabMedia;
-          mainOutput = tabMedia.stream;
-        }
-      } catch (error) {
-        // createTabMediaStream has already released what it opened.
-        console.log(error);
+    try {
+      let media: ITabMediaStream | IDesktopMediaStream | null = null;
+      if (fromEditor) {
+        media = await createDesktopMediaStream(fromEditor);
+      } else if (videoType === 'fullScreen') {
+        media = await createDesktopMediaStream(fromEditor, micEnabled);
+      } else if (videoType === 'tabScreen') {
+        media = await createTabMediaStream(activeTabId, micEnabled);
       }
+      if (media) {
+        media.setMicMuted(!!microphoneMuted);
+        tabMediaRef.current = media;
+        mainOutput = media.stream;
+      }
+    } catch (error) {
+      // The helpers have already released what they opened.
+      console.log(error);
     }
 
     if (mainOutput) {

@@ -1,8 +1,8 @@
 /**
- * A tab recording keeps the AudioContext, the microphone and the tab capture open. They must be
- * released when the recording stops, is cancelled, is discarded or fails, otherwise Chrome keeps
+ * A tab or screen recording keeps the AudioContext, the microphone and the capture open. They must
+ * be released when the recording stops, is cancelled, is discarded or fails, otherwise Chrome keeps
  * the tab muted and the microphone indicator stays on. Muting the microphone must go through the
- * microphone gain, not through the mixed track, so the tab audio stays in the recording.
+ * microphone gain, not through the mixed track, so the tab or system audio stays in the recording.
  */
 import {
   afterEach,
@@ -305,28 +305,150 @@ describe('DesktopCaptureScreen tab recording', () => {
 });
 
 describe('DesktopCaptureScreen screen recording', () => {
-  it('keeps muting the audio tracks of the stream', async () => {
-    mockGetStorageItems.mockResolvedValue(
-      settings({ videoType: 'fullScreen' }),
-    );
-    mockCreateDesktopMediaStream.mockResolvedValue({ name: 'screen' });
+  const screenSettings = (overrides: Record<string, unknown> = {}) =>
+    settings({ videoType: 'fullScreen', ...overrides });
+
+  it('mutes through the microphone gain, so system audio keeps recording', async () => {
+    const media = makeTabMedia();
+    mockGetStorageItems.mockResolvedValue(screenSettings());
+    mockCreateDesktopMediaStream.mockResolvedValue(media);
     await renderScreen();
+    media.setMicMuted.mockClear();
 
     expect(mockCreateTabMediaStream).not.toHaveBeenCalled();
-    // No tab stream: the hook keeps disabling the audio tracks.
-    expect(mockRecorderOptions.customMute(true)).toBe(false);
+    expect(mockRecorderOptions.customMute(true)).toBe(true);
+    expect(media.setMicMuted).toHaveBeenLastCalledWith(true);
+    expect(mockRecorderOptions.customMute(false)).toBe(true);
+    expect(media.setMicMuted).toHaveBeenLastCalledWith(false);
   });
 
-  it('keeps muting the audio tracks of a recording started from the editor', async () => {
+  it('starts muted when the microphone was muted before recording', async () => {
+    const media = makeTabMedia();
+    mockGetStorageItems.mockResolvedValue(
+      screenSettings({ microphoneMuted: true }),
+    );
+    mockCreateDesktopMediaStream.mockResolvedValue(media);
+    await renderScreen();
+
+    expect(media.setMicMuted).toHaveBeenCalledWith(true);
+  });
+
+  it('records the editor recording through the microphone gain', async () => {
     // The editor stores videoType 'tabScreen' but records through createDesktopMediaStream.
+    const media = makeTabMedia();
     mockGetStorageItems.mockResolvedValue(
       settings({ videoType: 'tabScreen', fromEditor: true }),
     );
-    mockCreateDesktopMediaStream.mockResolvedValue({ name: 'editor' });
+    mockCreateDesktopMediaStream.mockResolvedValue(media);
     await renderScreen();
+    media.setMicMuted.mockClear();
 
     expect(mockCreateTabMediaStream).not.toHaveBeenCalled();
     expect(mockCreateDesktopMediaStream).toHaveBeenCalled();
+    expect(mockRecorderOptions.customMute(true)).toBe(true);
+    expect(media.setMicMuted).toHaveBeenLastCalledWith(true);
+  });
+
+  it('lets the hook mute the tracks again once the media is released', async () => {
+    const media = makeTabMedia();
+    mockGetStorageItems.mockResolvedValue(screenSettings());
+    mockCreateDesktopMediaStream.mockResolvedValue(media);
+    await renderScreen();
+
+    await act(async () => {
+      await mockRecorderOptions.onStop('blob:url', new Blob(), ['blob:c'], 10);
+    });
+    media.setMicMuted.mockClear();
+
     expect(mockRecorderOptions.customMute(true)).toBe(false);
+    expect(media.setMicMuted).not.toHaveBeenCalled();
+  });
+
+  it('releases only from onStop, which the hook calls after the recorder stopped', async () => {
+    const media = makeTabMedia();
+    mockGetStorageItems.mockResolvedValue(screenSettings());
+    mockCreateDesktopMediaStream.mockResolvedValue(media);
+    await renderScreen();
+
+    fireEvent.click(screen.getByText('stop'));
+    await flush();
+    // stopRecording only asks the recorder to stop; its onstop has not run yet.
+    expect(mockStopRecording).toHaveBeenCalled();
+    expect(media.dispose).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await mockRecorderOptions.onStop('blob:url', new Blob(), ['blob:c'], 10);
+    });
+    expect(media.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases when the recording is cancelled', async () => {
+    const media = makeTabMedia();
+    mockGetStorageItems.mockResolvedValue(screenSettings());
+    mockCreateDesktopMediaStream.mockResolvedValue(media);
+    await renderScreen();
+
+    fireEvent.click(screen.getByText('cancel'));
+    await flush();
+
+    expect(media.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases when the recording is discarded before any data', async () => {
+    const media = makeTabMedia();
+    mockGetStorageItems.mockResolvedValue(screenSettings());
+    mockCreateDesktopMediaStream.mockResolvedValue(media);
+    await renderScreen();
+
+    await act(async () => {
+      mockRecorderOptions.onDiscard();
+    });
+
+    expect(media.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases when the window unmounts, and only once after a stop', async () => {
+    const media = makeTabMedia();
+    mockGetStorageItems.mockResolvedValue(screenSettings());
+    mockCreateDesktopMediaStream.mockResolvedValue(media);
+    const container = await renderScreen();
+
+    await act(async () => {
+      await mockRecorderOptions.onStop('blob:url', new Blob(), ['blob:c'], 10);
+    });
+    act(() => {
+      ReactDOM.unmountComponentAtNode(container);
+    });
+
+    expect(media.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases on unmount when no stop happened', async () => {
+    const media = makeTabMedia();
+    mockGetStorageItems.mockResolvedValue(screenSettings());
+    mockCreateDesktopMediaStream.mockResolvedValue(media);
+    const container = await renderScreen();
+
+    act(() => {
+      ReactDOM.unmountComponentAtNode(container);
+    });
+
+    expect(media.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the window instead of hanging when capturing the screen fails', async () => {
+    mockGetStorageItems.mockResolvedValue(screenSettings());
+    mockCreateDesktopMediaStream.mockRejectedValue(new Error('refused'));
+    await renderScreen();
+
+    expect(closeSpy).toHaveBeenCalled();
+  });
+
+  it('closes the window when the share picker is dismissed', async () => {
+    mockGetStorageItems.mockResolvedValue(screenSettings());
+    mockCreateDesktopMediaStream.mockResolvedValue(null);
+    await renderScreen();
+
+    expect(closeSpy).toHaveBeenCalled();
   });
 });
