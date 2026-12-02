@@ -71,13 +71,20 @@ beforeEach(() => {
 });
 
 describe('useReactMediaRecorder customMute', () => {
-  it('mutes and unmutes through customMute and leaves the audio track enabled', () => {
+  it('mutes and unmutes through customMute and leaves the audio track enabled', async () => {
     const { stream, audio } = makeStream();
     const customMute = jest.fn((_mute: boolean) => true);
     render(<Harness stream={stream} customMute={customMute} />);
 
+    // Start first so the hook holds the stream: a mute that wrongly disabled the
+    // tracks would only show once there is a stream to disable.
+    await act(async () => {
+      await api.startRecording(false);
+    });
+
     act(() => api.muteAudio());
     expect(customMute).toHaveBeenLastCalledWith(true);
+    expect(audio.enabled).toBe(true);
     act(() => api.unMuteAudio());
     expect(customMute).toHaveBeenLastCalledWith(false);
     expect(audio.enabled).toBe(true);
