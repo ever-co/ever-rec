@@ -5,6 +5,7 @@ import React from 'react';
 interface IAppLinkProps {
   onClick?: () => void,
   className?: string,
+  children?: React.ReactNode,
 }
 
 const AppLink: React.FC<IAppLinkProps> = (({ onClick, children, className }) => {

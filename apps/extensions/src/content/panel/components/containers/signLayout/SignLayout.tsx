@@ -4,6 +4,7 @@ import React from 'react';
 
 interface ISignLayoutProps {
   imgPath: string,
+  children?: React.ReactNode,
 }
 
 const SignLayout: React.FC<ISignLayoutProps> = ({imgPath, children}) => {

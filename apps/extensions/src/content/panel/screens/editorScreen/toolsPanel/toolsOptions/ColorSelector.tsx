@@ -12,6 +12,7 @@ interface IColorSelectorProps {
   icon?: string;
   className?: string;
   colorIndicator?: boolean;
+  children?: React.ReactNode;
   onChange: (color: string) => void;
 }
 

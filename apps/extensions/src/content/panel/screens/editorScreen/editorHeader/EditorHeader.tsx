@@ -1,7 +1,7 @@
 import Logo from '@/content/components/elements/Logo';
 
 
-const EditorHeader: React.FC = ({children}) => {
+const EditorHeader: React.FC<{ children?: React.ReactNode }> = ({children}) => {
 
   return (
     <div

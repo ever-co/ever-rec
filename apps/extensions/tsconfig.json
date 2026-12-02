@@ -25,6 +25,11 @@
     "paths": {
       "@/*": [
         "src/*"
+      ],
+      // Types only: plyr 3.8 publishes its types through package.json `exports`, which
+      // `moduleResolution: node` does not read. webpack and Jest resolve plyr on their own.
+      "plyr": [
+        "node_modules/plyr/src/js/plyr.d.ts"
       ]
     }
   },
