@@ -116,6 +116,67 @@ jobs:
       - name: Type check (what next build checks)
         run: pnpm --filter ever-rec-portal exec tsc --noEmit -p tsconfig.json
 
+  extensions-unit:
+    name: Browser extension unit tests, lint and type-check budget
+    runs-on: ${{ vars.RUNNER_LINUX_X64_8 || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install pnpm
+        run: npm install -g --ignore-scripts pnpm@9.9.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      # Nothing in CI ran the extension's suite before: #332, #333 and #334 (recording audio) changed only
+      # apps/extensions and went green without one extension test. One worker: the in-cluster runners are small.
+      - name: Unit tests
+        env:
+          NODE_OPTIONS: --max-old-space-size=3072
+        run: pnpm --filter ever-rec-extension exec jest --maxWorkers=1
+      # ESLint exits non-zero on errors only; the existing warnings stay warnings.
+      - name: Lint (errors only)
+        run: pnpm --filter ever-rec-extension exec eslint src
+      # apps/extensions has type errors that predate this check (tsc-error-budget.json). The step fails only
+      # when a change ADDS one, and prints the errors so the new one is easy to find. Lower the budget in the
+      # same pull request that fixes some.
+      - name: Type check (no new errors over the budget)
+        run: |
+          budget=$(node -p "require('./apps/extensions/tsc-error-budget.json').max")
+          log=$(mktemp)
+          set +e
+          pnpm --filter ever-rec-extension exec tsc --noEmit -p tsconfig.json > "$log" 2>&1
+          code=$?
+          set -e
+          # tsc diagnostics look like `path(line,col): error TS1234: message`.
+          count=$(grep -cE '\): error TS[0-9]+: ' "$log" || true)
+          echo "apps/extensions type errors: $count (budget $budget, tsc exit $code)"
+          # tsc exits 0 when clean and 1 or 2 when it reported diagnostics. A failure with no diagnostic
+          # (a crash, out of memory, a missing dependency) must not read as zero errors.
+          # A compiler-option or project error (TS5xxx, TS6xxx, TS18003 no inputs) stops tsc before the semantic
+          # check, so the few diagnostics it prints must not read as a lower error count.
+          if grep -qE ': error TS(5[0-9]{3}|6[0-9]{3}|18003): |^error TS(5[0-9]{3}|6[0-9]{3}|18003): ' "$log"; then
+            cat "$log"
+            echo "::error::tsc reported a configuration error, so the type check did not run"
+            exit 1
+          fi
+          if [ "$code" -ne 0 ] && [ "$count" -eq 0 ]; then
+            cat "$log"
+            echo "::error::tsc failed without reporting a type error (exit $code): the type check did not run"
+            exit 1
+          fi
+          if [ "$count" -gt "$budget" ]; then
+            cat "$log"
+            echo "::error::apps/extensions has $count type errors, over the budget of $budget: fix the new one"
+            exit 1
+          fi
+          if [ "$count" -lt "$budget" ]; then
+            echo "::warning::apps/extensions has $count type errors, under the budget of $budget: lower max in apps/extensions/tsc-error-budget.json"
+          fi
+
   egress:
     name: Egress audit (anonymous usage statistics, Ever Platform connection)
     # Docker with NET_RAW and NET_ADMIN is needed for the capture.
