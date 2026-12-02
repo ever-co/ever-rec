@@ -1,4 +1,4 @@
 {
-  "max": 2,
+  "max": 0,
   "note": "Type errors in apps/extensions that predate the CI type-check step (2026-12-02). CI fails when the count goes above max; lower it in the pull request that fixes some."
 }

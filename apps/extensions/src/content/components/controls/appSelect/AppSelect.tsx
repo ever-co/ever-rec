@@ -8,7 +8,6 @@ interface AppSelectProps {
   label?: string;
   type?: 'text' | 'number' | 'password';
   value: any;
-  placeholder?: string;
   onChange: any;
   rules?: ((v: any) => boolean | string)[];
   errors?: string[];

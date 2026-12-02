@@ -87,7 +87,6 @@ const SendSlackTool: React.FC<ISlackToolProps> = ({
             Share with slack
           </h2>
           <AppSelect
-            placeholder="Please select an option"
             value={selectedChannel}
             errors={error}
             onChange={(value: any) => {

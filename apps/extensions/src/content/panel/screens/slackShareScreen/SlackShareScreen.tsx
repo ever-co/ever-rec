@@ -115,7 +115,6 @@ const SlackShareScreen: React.FC<ISlackShareScreenProps> = ({
       <AppSpinner show={channelLoading} local={true} />
       <AppSelect
         label={t('modals.selectChannel')}
-        placeholder={t('modals.selectAOption')}
         value={selectedChannel}
         errors={error}
         onChange={(value: any) => {
