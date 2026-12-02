@@ -7,6 +7,7 @@ import * as styles from './AppContainer.module.scss';
 interface IAppContainerProps {
   className?: string;
   isHeader?: boolean;
+  children?: React.ReactNode;
 }
 
 const AppContainer: React.FC<IAppContainerProps> = ({

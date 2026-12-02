@@ -4,6 +4,7 @@ import React from 'react';
 
 interface IToolsRowProps {
   className?: string;
+  children?: React.ReactNode;
 }
 
 const ToolsRow: React.FC<IToolsRowProps> = ({ className, children }) => {

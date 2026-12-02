@@ -8,6 +8,7 @@ interface IInstallLayoutProps {
   currentStep: number;
   hasNextStep: boolean;
   onSkipStep: () => void;
+  children?: React.ReactNode;
 }
 
 const InstallLayout: React.FC<IInstallLayoutProps> = ({

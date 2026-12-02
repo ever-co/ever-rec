@@ -4,6 +4,7 @@ import React from 'react';
 
 interface IToolsColProps {
   className?: string;
+  children?: React.ReactNode;
 }
 
 const ToolsColumn: React.FC<IToolsColProps> = ({ className, children }) => {

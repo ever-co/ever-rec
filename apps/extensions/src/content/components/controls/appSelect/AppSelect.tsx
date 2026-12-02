@@ -22,7 +22,6 @@ interface AppSelectProps {
 
 const AppSelect: React.FC<AppSelectProps> = ({
   label,
-  placeholder,
   onChange,
   errors,
   inputContainerClass,
@@ -66,7 +65,6 @@ const AppSelect: React.FC<AppSelectProps> = ({
       >
         <select
           name={label}
-          placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           value={value || ''}
           className={classNames(
