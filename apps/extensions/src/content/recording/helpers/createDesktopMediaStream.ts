@@ -1,4 +1,5 @@
 import browser from '@/app/utilities/browser';
+import createRecordingAudioMix from './createRecordingAudioMix';
 
 interface IDesktopMedia {
   streamId: string;
@@ -26,62 +27,11 @@ const createDesktopMediaStream = async (
   audio = true,
 ): Promise<IDesktopMediaStream | null> => {
   const mainOutput = new MediaStream();
-  const audioCtx = new AudioContext();
-  const destination = audioCtx.createMediaStreamDestination();
-
-  const capturedStreams: MediaStream[] = [];
-  const nodes: AudioNode[] = [];
-  let micGain: GainNode | null = null;
-  let disposed = false;
-
-  const dispose = () => {
-    if (disposed) return;
-    disposed = true;
-
-    nodes.forEach((node) => {
-      try {
-        node.disconnect();
-      } catch (error) {
-        console.log(error);
-      }
-    });
-
-    capturedStreams.forEach((captured) => {
-      captured.getTracks().forEach((track) => track.stop());
-    });
-    // The mixed track belongs to the destination node and is not part of a captured stream.
-    destination.stream.getTracks().forEach((track) => track.stop());
-
-    if (audioCtx.state !== 'closed') {
-      // close() rejects when the context is already closed. Inside the async function a
-      // synchronous throw becomes a rejection too, so both end in the catch.
-      const closeContext = async () => audioCtx.close();
-      closeContext().catch((error) => console.log(error));
-    }
-  };
-
-  const setMicMuted = (muted: boolean) => {
-    if (micGain) micGain.gain.value = muted ? 0 : 1;
-  };
+  const mix = createRecordingAudioMix();
+  const { setMicMuted, dispose } = mix;
 
   try {
-    if (audio) {
-      try {
-        const micScream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-        });
-        capturedStreams.push(micScream);
-        const micSource = audioCtx.createMediaStreamSource(micScream);
-        // Mic mute lowers this gain instead of disabling the mixed track, which would also
-        // silence the system audio in the recording.
-        micGain = audioCtx.createGain();
-        micSource.connect(micGain);
-        micGain.connect(destination);
-        nodes.push(micSource, micGain);
-      } catch (error) {
-        console.log(error);
-      }
-    }
+    if (audio) await mix.addMicrophone();
 
     const { streamId, options } = await new Promise<IDesktopMedia>(
       (resolve) => {
@@ -131,17 +81,13 @@ const createDesktopMediaStream = async (
       dispose();
       return null;
     }
-    capturedStreams.push(stream);
+    mix.keepStream(stream);
 
-    if (options.canRequestAudioTrack) {
-      const sysSource = audioCtx.createMediaStreamSource(stream);
-      sysSource.connect(destination);
-      nodes.push(sysSource);
-    }
+    if (options.canRequestAudioTrack) mix.mixStream(stream);
 
     // if there is no connected audio source we connect an empty audio source that bugs the recording
-    if (options.canRequestAudioTrack || micGain) {
-      mainOutput.addTrack(destination.stream.getAudioTracks()[0]);
+    if (options.canRequestAudioTrack || mix.hasMicrophone()) {
+      mainOutput.addTrack(mix.mixedTrack());
     }
     mainOutput.addTrack(stream.getVideoTracks()[0]);
 

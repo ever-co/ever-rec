@@ -16,48 +16,25 @@ jest.mock('@/app/utilities/browser', () => ({
 }));
 
 import createDesktopMediaStream from '../createDesktopMediaStream';
+import {
+  FakeNode,
+  FakeTrack,
+  IFakeAudio,
+  connectedTo,
+  installFakeAudio,
+  makeTrack,
+  setGetUserMedia,
+  tracksOf,
+} from './fakeAudioGraph';
 
-type FakeNode = {
-  name: string;
-  connect: jest.Mock;
-  disconnect: jest.Mock;
-  gain?: { value: number };
-};
-
-const makeTrack = (kind: string) => ({
-  kind,
-  enabled: true,
-  stop: jest.fn(),
-});
-
-let mixedTrack = makeTrack('mixed-audio');
-let recordingMix: {
-  name: string;
-  stream: { getAudioTracks: () => unknown[]; getTracks: () => unknown[] };
-};
-const sources: FakeNode[] = [];
-const gains: FakeNode[] = [];
-let audioContext: { state: string; close: jest.Mock };
-
-class FakeMediaStream {
-  tracks: unknown[] = [];
-  addTrack(track: unknown) {
-    this.tracks.push(track);
-  }
-}
-
-let screenAudioTrack = makeTrack('system-audio');
-let screenVideoTrack = makeTrack('video');
-let micTrack = makeTrack('mic-audio');
-let screenStream: any;
-let micStream: any;
-
-const setGetUserMedia = (fn: unknown) => {
-  Object.defineProperty(navigator, 'mediaDevices', {
-    configurable: true,
-    value: { getUserMedia: fn },
-  });
-};
+let screenAudioTrack: FakeTrack;
+let screenVideoTrack: FakeTrack;
+let screenStream: unknown;
+let fake: IFakeAudio;
+let mixedTrack: FakeTrack;
+let micTrack: FakeTrack;
+let micStream: unknown;
+let gains: FakeNode[];
 
 const shareWithAudio = () => {
   mockChooseResult = {
@@ -73,58 +50,17 @@ const shareWithoutAudio = () => {
 };
 
 beforeEach(() => {
-  sources.length = 0;
-  gains.length = 0;
-  mixedTrack = makeTrack('mixed-audio');
+  fake = installFakeAudio();
+  ({ mixedTrack, micTrack, gains, micStream } = fake);
   screenAudioTrack = makeTrack('system-audio');
   screenVideoTrack = makeTrack('video');
-  micTrack = makeTrack('mic-audio');
   screenStream = {
     name: 'screen',
     getVideoTracks: () => [screenVideoTrack],
     getTracks: () => [screenAudioTrack, screenVideoTrack],
   };
-  micStream = { name: 'mic', getTracks: () => [micTrack] };
-  recordingMix = {
-    name: 'recordingMix',
-    stream: {
-      getAudioTracks: () => [mixedTrack],
-      getTracks: () => [mixedTrack],
-    },
-  };
   shareWithAudio();
 
-  (globalThis as any).MediaStream = FakeMediaStream;
-  (globalThis as any).AudioContext = jest.fn(() => {
-    audioContext = {
-      state: 'running',
-      close: jest.fn(async () => {
-        audioContext.state = 'closed';
-      }),
-    };
-    return Object.assign(audioContext, {
-      createMediaStreamDestination: () => recordingMix,
-      createMediaStreamSource: (stream: { name: string }) => {
-        const node = {
-          name: stream.name,
-          connect: jest.fn(),
-          disconnect: jest.fn(),
-        };
-        sources.push(node);
-        return node;
-      },
-      createGain: () => {
-        const node = {
-          name: 'micGain',
-          gain: { value: 1 },
-          connect: jest.fn(),
-          disconnect: jest.fn(),
-        };
-        gains.push(node);
-        return node;
-      },
-    });
-  });
   setGetUserMedia(
     jest.fn(async (constraints: any) =>
       constraints.video ? screenStream : micStream,
@@ -132,9 +68,8 @@ beforeEach(() => {
   );
 });
 
-const sourceNamed = (name: string) => sources.find((s) => s.name === name)!;
-const connectedTo = (node: FakeNode) =>
-  node.connect.mock.calls.map((call) => (call[0] as { name: string }).name);
+const sourceNamed = (name: string) =>
+  fake.sources.find((s) => s.name === name)!;
 
 describe('createDesktopMediaStream', () => {
   it('records the microphone through a gain and the system audio directly', async () => {
@@ -148,19 +83,14 @@ describe('createDesktopMediaStream', () => {
   it('returns the mixed audio track and the screen video track', async () => {
     const result = (await createDesktopMediaStream(false, true))!;
 
-    expect((result.stream as unknown as FakeMediaStream).tracks).toEqual([
-      mixedTrack,
-      screenVideoTrack,
-    ]);
+    expect(tracksOf(result.stream)).toEqual([mixedTrack, screenVideoTrack]);
   });
 
   it('returns only the video track when there is no audio source at all', async () => {
     shareWithoutAudio();
     const result = (await createDesktopMediaStream(false, false))!;
 
-    expect((result.stream as unknown as FakeMediaStream).tracks).toEqual([
-      screenVideoTrack,
-    ]);
+    expect(tracksOf(result.stream)).toEqual([screenVideoTrack]);
   });
 
   it('returns null and releases the microphone when the picker is dismissed', async () => {
@@ -169,7 +99,7 @@ describe('createDesktopMediaStream', () => {
     expect(await createDesktopMediaStream(false, true)).toBeNull();
 
     expect(micTrack.stop).toHaveBeenCalledTimes(1);
-    expect(audioContext.close).toHaveBeenCalledTimes(1);
+    expect(fake.audioContext.close).toHaveBeenCalledTimes(1);
   });
 
   describe('microphone mute', () => {
@@ -201,12 +131,9 @@ describe('createDesktopMediaStream', () => {
       result.setMicMuted(true);
 
       expect(gains[0].gain!.value).toBe(0);
-      expect(sources.map((s) => s.name)).toEqual(['mic']);
+      expect(fake.sources.map((s) => s.name)).toEqual(['mic']);
       // The mixed track carries the microphone alone, so it is part of the recording.
-      expect((result.stream as unknown as FakeMediaStream).tracks).toEqual([
-        mixedTrack,
-        screenVideoTrack,
-      ]);
+      expect(tracksOf(result.stream)).toEqual([mixedTrack, screenVideoTrack]);
     });
 
     it('does nothing without a microphone', async () => {
@@ -237,11 +164,11 @@ describe('createDesktopMediaStream', () => {
 
       result.dispose();
 
-      expect(audioContext.close).toHaveBeenCalledTimes(1);
+      expect(fake.audioContext.close).toHaveBeenCalledTimes(1);
       [micTrack, screenAudioTrack, screenVideoTrack, mixedTrack].forEach(
         (track) => expect(track.stop).toHaveBeenCalledTimes(1),
       );
-      sources.concat(gains).forEach((node) => {
+      fake.sources.concat(gains).forEach((node) => {
         expect(node.disconnect).toHaveBeenCalled();
       });
     });
@@ -249,7 +176,7 @@ describe('createDesktopMediaStream', () => {
     it('releases nothing before it is called', async () => {
       await createDesktopMediaStream(false, true);
 
-      expect(audioContext.close).not.toHaveBeenCalled();
+      expect(fake.audioContext.close).not.toHaveBeenCalled();
       expect(micTrack.stop).not.toHaveBeenCalled();
     });
 
@@ -259,28 +186,28 @@ describe('createDesktopMediaStream', () => {
       result.dispose();
       expect(() => result.dispose()).not.toThrow();
 
-      expect(audioContext.close).toHaveBeenCalledTimes(1);
+      expect(fake.audioContext.close).toHaveBeenCalledTimes(1);
       expect(micTrack.stop).toHaveBeenCalledTimes(1);
     });
 
     it('does not throw when the context is already closed', async () => {
       const result = (await createDesktopMediaStream(false, true))!;
-      audioContext.state = 'closed';
+      fake.audioContext.state = 'closed';
 
       expect(() => result.dispose()).not.toThrow();
-      expect(audioContext.close).not.toHaveBeenCalled();
+      expect(fake.audioContext.close).not.toHaveBeenCalled();
       expect(screenAudioTrack.stop).toHaveBeenCalled();
     });
 
     it('does not throw when closing the context rejects or throws', async () => {
       const result = (await createDesktopMediaStream(false, true))!;
-      audioContext.close.mockImplementation(async () => {
+      fake.audioContext.close.mockImplementation(async () => {
         throw new Error('already closed');
       });
       expect(() => result.dispose()).not.toThrow();
 
       const second = (await createDesktopMediaStream(false, true))!;
-      audioContext.close.mockImplementation(() => {
+      fake.audioContext.close.mockImplementation(() => {
         throw new Error('closed synchronously');
       });
       expect(() => second.dispose()).not.toThrow();
@@ -300,6 +227,6 @@ describe('createDesktopMediaStream', () => {
     );
 
     expect(micTrack.stop).toHaveBeenCalledTimes(1);
-    expect(audioContext.close).toHaveBeenCalledTimes(1);
+    expect(fake.audioContext.close).toHaveBeenCalledTimes(1);
   });
 });

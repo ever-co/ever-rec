@@ -47,21 +47,19 @@ const DesktopCaptureScreen: React.FC = () => {
   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
   // Audio graph and captured tracks of a tab or screen recording (a recording started from the
   // editor records through createDesktopMediaStream too), released when the recording ends.
-  const tabMediaRef = useRef<ITabMediaStream | IDesktopMediaStream | null>(
-    null,
-  );
+  const mediaRef = useRef<ITabMediaStream | IDesktopMediaStream | null>(null);
 
-  function releaseTabMedia() {
-    tabMediaRef.current?.dispose();
-    tabMediaRef.current = null;
+  function releaseMedia() {
+    mediaRef.current?.dispose();
+    mediaRef.current = null;
   }
 
   // Mic mute acts on the mic's gain, so tab or system audio keeps recording. Without a media
   // handle (not started yet, or already released) it returns false and the hook mutes the
   // audio tracks as before.
-  function setTabMicMuted(mute: boolean) {
-    if (!tabMediaRef.current) return false;
-    tabMediaRef.current.setMicMuted(mute);
+  function setMediaMicMuted(mute: boolean) {
+    if (!mediaRef.current) return false;
+    mediaRef.current.setMicMuted(mute);
     return true;
   }
 
@@ -83,11 +81,11 @@ const DesktopCaptureScreen: React.FC = () => {
     onStop: onStopScreenshare,
     onDiscard: onRecordingDiscarded,
     customMediaStreamProp: mediaStream,
-    customMute: setTabMicMuted,
+    customMute: setMediaMicMuted,
   });
 
   // Also release on unmount. Closing the window releases the capture through the browser.
-  useEffect(() => releaseTabMedia, []);
+  useEffect(() => releaseMedia, []);
 
   // payload to send message to TabController
   const payload = useRef<any>({});
@@ -109,7 +107,7 @@ const DesktopCaptureScreen: React.FC = () => {
     blobUrls: string[],
     videoDuration: number,
   ) {
-    releaseTabMedia();
+    releaseMedia();
     setMediaStream(null);
     setBlobUrls(blobUrls);
     setVideoDuration(videoDuration);
@@ -117,7 +115,7 @@ const DesktopCaptureScreen: React.FC = () => {
   }
 
   function onRecordingDiscarded() {
-    releaseTabMedia();
+    releaseMedia();
     onStop(true);
   }
 
@@ -220,7 +218,7 @@ const DesktopCaptureScreen: React.FC = () => {
       }
       if (media) {
         media.setMicMuted(!!microphoneMuted);
-        tabMediaRef.current = media;
+        mediaRef.current = media;
         mainOutput = media.stream;
       }
     } catch (error) {
@@ -251,7 +249,7 @@ const DesktopCaptureScreen: React.FC = () => {
 
       setMediaStream(mainOutput);
     } else {
-      releaseTabMedia();
+      releaseMedia();
       window.close();
     }
   };
@@ -345,7 +343,7 @@ const DesktopCaptureScreen: React.FC = () => {
 
     if (cancelVideo) {
       stopRecording();
-      releaseTabMedia();
+      releaseMedia();
     }
 
     if (blobUrls.length > 0 && videoDuration) {
