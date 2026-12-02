@@ -21,7 +21,9 @@ import modifyRecordingStatus, {
   VideoStatus,
   VideoType,
 } from '../../helpers/modifyRecordingStatus';
-import createTabMediaStream from '../../helpers/createTabMediaStream';
+import createTabMediaStream, {
+  ITabMediaStream,
+} from '../../helpers/createTabMediaStream';
 import clearStorage from '../../helpers/clearStorage';
 import fixWebmDuration from 'fix-webm-duration';
 import { getExplorerDataVideo, uploadVideo } from '@/app/services/videos';
@@ -41,6 +43,19 @@ const DesktopCaptureScreen: React.FC = () => {
   const [blobUrls, setBlobUrls] = useState<string[]>([]);
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
+  // Audio graph and captured tracks of a tab recording, released when the recording ends.
+  const tabMediaRef = useRef<ITabMediaStream | null>(null);
+
+  function releaseTabMedia() {
+    tabMediaRef.current?.dispose();
+    tabMediaRef.current = null;
+  }
+
+  // Mic mute of a tab recording acts on the mic's gain, so the tab audio keeps recording.
+  function setTabMicMuted(mute: boolean) {
+    tabMediaRef.current?.setMicMuted(mute);
+  }
+
   const {
     status,
     customMediaStreamStatus,
@@ -59,7 +74,11 @@ const DesktopCaptureScreen: React.FC = () => {
     onStop: onStopScreenshare,
     onDiscard: onRecordingDiscarded,
     customMediaStreamProp: mediaStream,
+    customMute: recordingType === 'tabScreen' ? setTabMicMuted : null,
   });
+
+  // The window can close without a stop (for example the user closes it).
+  useEffect(() => releaseTabMedia, []);
 
   // payload to send message to TabController
   const payload = useRef<any>({});
@@ -81,6 +100,7 @@ const DesktopCaptureScreen: React.FC = () => {
     blobUrls: string[],
     videoDuration: number,
   ) {
+    releaseTabMedia();
     setMediaStream(null);
     setBlobUrls(blobUrls);
     setVideoDuration(videoDuration);
@@ -88,6 +108,7 @@ const DesktopCaptureScreen: React.FC = () => {
   }
 
   function onRecordingDiscarded() {
+    releaseTabMedia();
     onStop(true);
   }
 
@@ -184,7 +205,17 @@ const DesktopCaptureScreen: React.FC = () => {
     } else if (videoType === 'fullScreen') {
       mainOutput = await createDesktopMediaStream(fromEditor, micEnabled);
     } else if (videoType === 'tabScreen') {
-      mainOutput = await createTabMediaStream(activeTabId, micEnabled);
+      try {
+        const tabMedia = await createTabMediaStream(activeTabId, micEnabled);
+        if (tabMedia) {
+          tabMedia.setMicMuted(!!microphoneMuted);
+          tabMediaRef.current = tabMedia;
+          mainOutput = tabMedia.stream;
+        }
+      } catch (error) {
+        // createTabMediaStream has already released what it opened.
+        console.log(error);
+      }
     }
 
     if (mainOutput) {
@@ -210,6 +241,7 @@ const DesktopCaptureScreen: React.FC = () => {
 
       setMediaStream(mainOutput);
     } else {
+      releaseTabMedia();
       window.close();
     }
   };
@@ -303,6 +335,7 @@ const DesktopCaptureScreen: React.FC = () => {
 
     if (cancelVideo) {
       stopRecording();
+      releaseTabMedia();
     }
 
     if (blobUrls.length > 0 && videoDuration) {

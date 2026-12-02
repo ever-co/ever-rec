@@ -37,6 +37,11 @@ export type ReactMediaRecorderHookProps = {
   blobPropertyBag?: BlobPropertyBag;
   mediaRecorderOptions?: MediaRecorderOptions | null;
   customMediaStreamProp?: MediaStream | null;
+  /**
+   * Mutes the microphone inside a custom stream that already mixes other audio into one track.
+   * When set, muting calls it instead of disabling the audio tracks, which would silence the mix.
+   */
+  customMute?: ((mute: boolean) => void) | null;
   stopStreamsOnStop?: boolean;
   askPermissionOnMount?: boolean;
 };
@@ -83,9 +88,13 @@ export function useReactMediaRecorder({
   screen = false,
   mediaRecorderOptions = null,
   customMediaStreamProp = null,
+  customMute = null,
   stopStreamsOnStop = true,
   askPermissionOnMount = false,
 }: ReactMediaRecorderHookProps): ReactMediaRecorderRenderProps {
+  // A ref, because getMediaStream is memoized and must not see a stale handler.
+  const customMuteRef = useRef(customMute);
+  customMuteRef.current = customMute;
   const mediaRecorder = useRef<MediaRecorder | null>(null);
   const mediaChunks = useRef<Blob[]>([]);
   const mediaChunksURLs = useRef<string[]>([]);
@@ -122,15 +131,19 @@ export function useReactMediaRecorder({
       try {
         if (customMediaStream) {
           mediaStream.current = customMediaStream;
-          mediaStream.current.getAudioTracks().forEach((audioTrack) => {
-            console.log(
-              'audioTrack',
-              audioTrack,
-              'microphoneMuted',
-              microphoneMuted,
-            );
-            return (audioTrack.enabled = !microphoneMuted);
-          });
+          if (customMuteRef.current) {
+            customMuteRef.current(microphoneMuted);
+          } else {
+            mediaStream.current.getAudioTracks().forEach((audioTrack) => {
+              console.log(
+                'audioTrack',
+                audioTrack,
+                'microphoneMuted',
+                microphoneMuted,
+              );
+              return (audioTrack.enabled = !microphoneMuted);
+            });
+          }
           mediaStream.current
             .getVideoTracks()[0]
             .addEventListener('ended', () => {
@@ -369,7 +382,9 @@ export function useReactMediaRecorder({
 
   const muteAudio = (mute: boolean) => {
     setIsAudioMuted(mute);
-    if (mediaStream.current) {
+    if (customMuteRef.current) {
+      customMuteRef.current(mute);
+    } else if (mediaStream.current) {
       mediaStream.current
         .getAudioTracks()
         .forEach((audioTrack) => (audioTrack.enabled = !mute));
